@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import unittest
 
+import pytest
+
 from agent_sanitizer.schemas.tool_schemas import (
     EmailSchema,
     SchemaValidationError,
     get_tool_schema,
 )
 from agent_sanitizer.validators.verbatim_validator import VerbatimValidator
+
+pytestmark = pytest.mark.unit
 
 
 class TestSchemasAndValidator(unittest.TestCase):

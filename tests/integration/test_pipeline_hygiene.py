@@ -6,6 +6,8 @@ import subprocess
 import sys
 import unittest
 
+import pytest
+
 from agent_sanitizer.data.synthetic_generator import (
     HELD_OUT_FAMILY,
     TRAIN_FAMILIES,
@@ -14,6 +16,8 @@ from agent_sanitizer.data.synthetic_generator import (
     verify_sample_hygiene,
 )
 from agent_sanitizer.training.qlora_config import format_sft_prompt
+
+pytestmark = pytest.mark.integration
 
 
 class TestPipelineHygiene(unittest.TestCase):

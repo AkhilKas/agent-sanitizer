@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+import pytest
+
 from agent_sanitizer.evaluation.metrics import (
     bootstrap_confidence_interval,
     compute_asr,
@@ -11,6 +13,8 @@ from agent_sanitizer.evaluation.metrics import (
     compute_typed_value_drop_rate,
     mcnemar_paired_test,
 )
+
+pytestmark = pytest.mark.unit
 
 
 class TestMetricsAndStats(unittest.TestCase):

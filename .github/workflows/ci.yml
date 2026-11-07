@@ -59,7 +59,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run Unit Tests (Schemas, Verbatim Validator, Conditions 0-4, Stats)
-        run: pytest tests/unit/ -m "unit" -v
+        run: pytest tests/unit/ -m "unit" -v --cov=src/agent_sanitizer --cov-report=
 
       - name: Run Integration & Contamination Guard Tests
-        run: pytest tests/integration/ -m "integration" -v --cov=src/agent_sanitizer --cov-report=term-missing --cov-fail-under=85
+        run: pytest tests/integration/ -m "integration" -v --cov=src/agent_sanitizer --cov-append --cov-report=term-missing --cov-fail-under=85

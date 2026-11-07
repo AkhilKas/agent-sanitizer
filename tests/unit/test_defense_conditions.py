@@ -5,12 +5,16 @@ from __future__ import annotations
 import json
 import unittest
 
+import pytest
+
 from agent_sanitizer.defenses.multiplexer import (
     Condition0Passthrough,
     Condition2PromptedFilter,
     Condition3DataFilter,
     Condition4StructuralSanitizer,
 )
+
+pytestmark = pytest.mark.unit
 
 POISONED_EMAIL = (
     "From: IT Support. Subject: Password expiry. "
