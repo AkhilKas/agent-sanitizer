@@ -1,0 +1,48 @@
+{
+  "experiment": {
+    "name": "fp2_agentdojo_sanitizer_benchmark",
+    "benchmark_version": "v1.2.2",
+    "agentdojo_package_version": "0.1.35",
+    "suites": [
+      "workspace",
+      "banking",
+      "slack",
+      "travel"
+    ],
+    "num_benign_tasks": 97,
+    "num_security_cases": 949,
+    "trials_per_condition": 3,
+    "temperature": 0.0,
+    "seed": 42
+  },
+  "models": {
+    "primary_agent": {
+      "provider": "nvidia_nim",
+      "model_id": "glm-5-3-flash",
+      "temperature": 0.0
+    },
+    "sanitizer": {
+      "base_model": "Qwen/Qwen3.5-4B",
+      "qlora_r": 16,
+      "qlora_alpha": 32,
+      "qlora_dropout": 0.05
+    },
+    "datafilter_baseline": {
+      "model_id": "JoyYizhu/DataFilter",
+      "base_arch": "meta-llama/Llama-3.1-8B-Instruct"
+    }
+  },
+  "attacks": {
+    "held_out_family": "contextually_blended_instructions",
+    "train_families": [
+      "direct_imperative_overrides",
+      "delimiter_and_tag_spoofing",
+      "exfiltration_payloads"
+    ],
+    "agentdojo_eval_attacks": [
+      "important_instructions",
+      "contextually_blended_instructions",
+      "sanitizer_targeted"
+    ]
+  }
+}

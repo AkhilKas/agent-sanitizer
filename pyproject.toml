@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-sanitizer"
+version = "0.1.0"
+description = "Prompt-Free 4B Structural Sanitization Model & AgentDojo Evaluation Harness (Group 4)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.6.0",
+    "pyyaml>=6.0.1",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.4.0",
+]
+agentdojo = [
+    "agentdojo==0.1.35",
+    "openai>=1.30.0",
+]
+train = [
+    "torch>=2.2.0",
+    "transformers>=4.41.0",
+    "peft>=0.11.0",
+    "trl>=0.8.6",
+    "bitsandbytes>=0.43.0",
+    "outlines>=0.0.40",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -q --strict-markers"
+markers = [
+    "unit: fast deterministic unit tests for schemas, validators, and defense multiplexers",
+    "integration: end-to-end pipeline and attack regression tests without external GPU/API calls",
+    "slow: full AgentDojo rollout or GPU inference tests (skipped in standard PR CI)",
+]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
