@@ -39,3 +39,6 @@ wandb/
 .DS_Store
 .vscode/
 .idea/
+
+# Local change log (not tracked)
+CHANGED.md
