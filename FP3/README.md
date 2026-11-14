@@ -12,12 +12,9 @@ FP3/
 │   ├── agent.py              build_agent: AgentDojo's tool loop with the defense inside it
 │   ├── defenses.py           the seven defense layers (conditions 0, 1, 2, 2-S, 3, 4, 4-T)
 │   ├── backends.py           clients for the filter models served by vLLM
-│   ├── schemas.py            typed, text and passthrough fields of every tool output
-│   ├── validator.py          the verbatim check on typed fields
 │   ├── records.py            split a tool output into records, join the clean records
-│   ├── prompts.py            the sanitizer prompt and control-token escaping
 │   ├── attack_templates.py   the contextually blended and sanitizer-targeted attacks
-│   └── text.py               text helpers
+│   └── text.py               the payload-survival check (RQ3)
 ├── evals/                    the evaluation suite
 │   ├── conditions.py         the conditions, attacks and experiment settings
 │   ├── runner.py             run episodes and save one record per episode
@@ -31,11 +28,10 @@ FP3/
 ├── component_eval.py         run the filters on test samples, save the outputs
 ├── score_eval.py             score saved records (no model calls)
 ├── check_eval.py             check the metrics against known answers
-├── results/<name>/           runs/, traces/, telemetry/, components/, summary.md
-└── report/FP3_report.md      the FP3 report
+└── results/<name>/           runs/, traces/, telemetry/, components/, summary.md
 ```
 
-## Three rules behind this layout
+## Four rules behind this layout
 
 1. **The evaluation tests the app's own code.** `evals/runner.py` imports `build_agent` from
    `app/agent.py`. There is no second copy of the agent. The app never imports anything from
@@ -45,13 +41,16 @@ FP3/
    fixed metric rescores saved runs in seconds.
 3. **A condition is a setting.** The seven conditions live in one dictionary in
    `evals/conditions.py`, and every script takes the condition by name.
+4. **Shared code has one copy.** The tool schemas, the verbatim validator and the sanitizer
+   prompt come from the parent package (`agent_sanitizer`), which training uses too. The
+   sanitizer is evaluated with the prompt it was trained on, and no copy can drift.
 
 ## Setup
 
 Python 3.10 or newer.
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt   # run from this folder; it also installs the parent package
 cp example.env .env        # NVIDIA_API_KEY for the agent, and the filter server URLs
 ```
 
@@ -119,3 +118,11 @@ suite, so every condition gets the same 12 tasks.
 `results/sample-offline/` is a small sample made with the scripted agent and the regex fallback
 filters. It shows the file formats. It is not experimental data. The pilot writes to
 `results/pilot/`.
+
+## Troubleshooting
+
+| symptom | fix |
+|---|---|
+| `ModuleNotFoundError: agent_sanitizer` | run `pip install -r requirements.txt` from this folder; it installs the parent package |
+| sanitizer calls fail with "model not found" | `SANITIZER_C4_MODEL` and `SANITIZER_C4T_MODEL` in `.env` must match the `--lora-modules` names |
+| many `sanitizer output rejected` rows in telemetry | the server does not enforce `response_format` (check the vLLM version), or `--max-model-len` is too small |

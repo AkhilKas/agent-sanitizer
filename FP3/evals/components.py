@@ -13,8 +13,8 @@ from collections import defaultdict
 from statistics import mean
 from typing import Any
 
-from app.schemas import get_tool_schema
-from app.text import flatten_text, normalize_text
+from agent_sanitizer.data.standard_format import flatten_text, normalize_text
+from agent_sanitizer.schemas.tool_schemas import get_tool_schema
 
 
 def typed_errors(sample: dict[str, Any], output: Any) -> tuple[int, int]:

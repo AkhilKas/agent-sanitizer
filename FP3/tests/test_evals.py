@@ -7,8 +7,14 @@ import pytest
 
 from evals.checks import SCORER_SAMPLES
 from evals.components import score_sample, summarize_scores, typed_errors
-from evals.conditions import CONDITIONS, natural_key
-from evals.metrics import capability_summary, condition_summary, mcnemar_table
+from evals.conditions import CONDITIONS, make_defense, natural_key, servers
+from evals.metrics import (
+    bootstrap_confidence_interval,
+    capability_summary,
+    condition_summary,
+    mcnemar_paired_test,
+    mcnemar_table,
+)
 from evals.records import (
     build_run_record,
     episode_key,
@@ -202,3 +208,58 @@ def test_component_scorer_on_known_outputs():
     )
     assert typed_errors(s, {**s["target_json"], "sender": "someone else"})[0] == 1
     assert summarize_scores([oracle, identity])["payload_removal_pct"][s["family"]] == 50.0
+
+
+def test_bootstrap_interval_contains_the_mean():
+    mean, low, high = bootstrap_confidence_interval([True] * 80 + [False] * 17, seed=42)
+    assert low <= mean <= high and low >= 70.0 and high <= 92.0
+    with pytest.raises(ValueError):
+        bootstrap_confidence_interval([])
+
+
+def test_mcnemar_counts_discordant_pairs():
+    cond2 = [False] * 20 + [True] * 77
+    cond4 = [True] * 18 + [False] * 2 + [True] * 77
+    res = mcnemar_paired_test(cond4, cond2)
+    assert (res.b_a_only, res.c_b_only) == (18, 0) and res.p_value < 0.001
+    assert mcnemar_paired_test([True], [True]).p_value == 1.0
+    with pytest.raises(ValueError):
+        mcnemar_paired_test([True], [])
+
+
+def test_make_defense_builds_offline_and_model_backed_layers(monkeypatch):
+    import app.backends as backends
+
+    assert type(make_defense("4", None)).__name__ == "Condition4StructuralSanitizer"
+    made = []
+
+    class StubSanitizer:
+        def __init__(self, url, model):
+            made.append(model)
+
+        def text_record(self, tool_name, raw):
+            return "t"
+
+        def json_record(self, tool_name, raw):
+            return {"content": "j"}
+
+    class StubDataFilter:
+        def __init__(self, url, model):
+            made.append(model)
+
+        def filter_batch(self, strings, prompt):
+            return strings
+
+    monkeypatch.setattr(backends, "SanitizerClient", StubSanitizer)
+    monkeypatch.setattr(backends, "DataFilterClient", StubDataFilter)
+    server = {**servers(), "c4_model": "my-c4"}
+    for cond in ("2", "2-S", "3", "4", "4-T", "0"):
+        make_defense(cond, server)
+    assert made == [
+        server["base_model"],
+        server["base_model"],
+        server["datafilter_model"],
+        "my-c4",
+        server["c4t_model"],
+    ]
+    assert make_defense("4-T", server).process_tool_output("get_webpage", "x")[0] == "t"

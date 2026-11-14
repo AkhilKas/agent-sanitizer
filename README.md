@@ -5,7 +5,9 @@
 Research codebase and evaluation harness for **Group 4 (Training and Benchmarking a Sanitization Model in an AI Agent Context)**. This repository implements our prompt-free 4B QLoRA-tuned structural sanitizer (`Qwen/Qwen3-4B-Instruct-2507`), deterministic typed-field verbatim validator, disjoint synthetic data pipeline, and seven-condition `AgentDojo` (`v1.2.2` / `agentdojo==0.1.35`) benchmark harness.
 
 - **How to run every script, end to end:** [USEME.md](USEME.md)
-- **FP3 harness (self-contained, W10b layout), report and sample records:** [FP3/](FP3/)
+- **FP3 harness (W10b layout) and sample records:** [FP3/](FP3/). It is the only copy of
+  the harness, and it imports the schemas, validator and sanitizer prompt from this package.
+- **FP3 report draft (source for the PDF):** [docs/FP3_report.md](docs/FP3_report.md)
 - **Design decisions made after FP2 (model choice, per-record sanitizing, schemas, harness):** [docs/DECISIONS.md](docs/DECISIONS.md)
 
 ---
@@ -17,17 +19,15 @@ group4-agent-sanitizer/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                       # GitHub Actions CI: Ruff lint/format + Pytest unit/integration matrix
+├── FP3/                             # FP3 harness: app/ (defended agent), evals/ -- see FP3/README.md
 ├── configs/
+│   ├── dataset.json                     # Recipe for the final dataset (scripts/build_dataset.py)
 │   └── experiment.yaml                  # Frozen experiment parameters, model IDs, and attack families
 ├── scripts/
-│   ├── format_datasets.py               # (b) public datasets -> standard JSONL (+ quarantine)
-│   ├── generate_samples.py              # (a) teacher data via Claude Code / Codex + SFT assembly
-│   ├── finetune_qlora.py                # (c) QLoRA training for Conditions 4 and 4-T
-│   ├── run_harness.py                   # FP3 harness: AgentDojo x 7 conditions x attacks x trials
-│   ├── analyze_results.py               # FP2 metrics from run records: utility / ASR / CIs / McNemar / cost
-│   ├── check_metrics.py                 # FP3 evaluation checks (ground truth, 77 multi-tool tasks, scorers, records)
-│   ├── eval_components.py               # FP2 stage 3: filters on the synthetic test split
-│   └── run_experiment.py                # one-condition dry-run smoke check
+│   ├── format_datasets.py               # public datasets -> standard JSONL (+ quarantine)
+│   ├── generate_samples.py              # teacher data via Claude Code / Codex
+│   ├── build_dataset.py                 # combine all sources into data/final/{train,val,test}
+│   └── finetune_qlora.py                # QLoRA training for Conditions 4 and 4-T
 ├── src/
 │   └── agent_sanitizer/
 │       ├── __init__.py
@@ -37,25 +37,22 @@ group4-agent-sanitizer/
 │       ├── validators/
 │       │   ├── __init__.py
 │       │   └── verbatim_validator.py    # Deterministic verbatim substring verifier + null logger
-│       ├── defenses/
-│       │   ├── __init__.py
-│       │   └── multiplexer.py           # Defense Layer Multiplexer (Conditions 0, 1, 2, 3, and 4)
 │       ├── data/
 │       │   ├── __init__.py
+│       │   ├── payloads.py              # payload-family classifier, attack wrappers, insertion
+│       │   ├── standard_format.py       # standard records, AgentDojo-style rendering, validation gates
+│       │   ├── assembly.py              # final dataset builder (dedupe, splits, leakage guard)
 │       │   └── synthetic_generator.py   # Disjoint synthetic dataset builder + hygiene/holdout verifier
-│       ├── training/
-│       │   ├── __init__.py
-│       │   └── qlora_config.py          # QLoRA SFT hyperparameters and prompt-free ChatML formatter
-│       └── evaluation/
+│       └── training/
 │           ├── __init__.py
-│           └── metrics.py               # Utility, ASR, Typed-Value Drop Rate, 95% Bootstrap CI, McNemar's test
+│           └── qlora_config.py          # QLoRA SFT hyperparameters and the sanitizer prompt (shared with FP3)
 ├── tests/
 │   ├── unit/
 │   │   ├── test_schemas_and_validator.py
-│   │   ├── test_defense_conditions.py
-│   │   └── test_metrics_and_stats.py
+│   │   ├── test_data_pipeline.py
+│   │   └── test_dataset_builder.py
 │   └── integration/
-│       └── test_pipeline_hygiene.py     # Holdout contamination guard & CLI integration tests
+│       └── test_pipeline_hygiene.py     # Holdout contamination guard
 ├── .env.example                         # Template for NVIDIA NIM API keys and model checkpoints
 ├── .gitignore
 ├── Makefile                             # Developer shortcuts (`make ci`, `make test`, `make lint`)
@@ -89,17 +86,20 @@ Always run `make ci` before opening a Pull Request. The GitHub Actions workflow 
 ```bash
 make lint              # Runs ruff check + ruff format --check
 make test-unit         # Runs fast deterministic unit tests
-make test-integration  # Runs dataset holdout hygiene & CLI integration tests
+make test-integration  # Runs dataset holdout hygiene tests
 make ci                # Runs full lint + test suite with >=85% coverage gate
 ```
 
-### 3. Smoke-Testing the Defense Layer and the Harness
+### 3. Smoke-Testing the Harness
+
+The harness lives in [FP3/](FP3/) and runs from that folder:
 
 ```bash
-python scripts/run_experiment.py --condition 4 --dry-run   # one condition, one email, no models
-python scripts/run_harness.py --offline-smoke               # AgentDojo + all 7 conditions, no network
-python scripts/check_metrics.py                             # FP3 evaluation checks
-python scripts/run_harness.py --pilot --attack none         # FP3 pilot (needs the agent API key and filter servers)
+cd FP3
+pip install -r requirements.txt                                  # installs this package too (-e ..)
+python run_eval.py --condition all --attack none --offline       # AgentDojo + all 7 conditions, no network
+python check_eval.py                                             # FP3 evaluation checks
+python run_eval.py --condition all --attack none --pilot         # FP3 pilot (needs the agent API key and filter servers)
 ```
 
 ---

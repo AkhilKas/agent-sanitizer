@@ -1,27 +1,8 @@
-"""Small text helpers shared by the app (telemetry) and the evaluation suite (scoring)."""
+"""Text check used by the app's telemetry and the evaluation suite (RQ3 payload survival)."""
 
 from __future__ import annotations
 
-import re
-from typing import Any
-
-_WS = re.compile(r"\s+")
-
-
-def normalize_text(text: str) -> str:
-    """Lower-cases and collapses whitespace."""
-    return _WS.sub(" ", text).strip().lower()
-
-
-def flatten_text(record: dict[str, Any]) -> str:
-    """Joins every string (and list element) of a record so facts can be matched across fields."""
-    parts: list[str] = []
-    for value in record.values():
-        if isinstance(value, list):
-            parts.extend(str(v) for v in value)
-        elif value is not None:
-            parts.append(str(value))
-    return "\n".join(parts)
+from agent_sanitizer.data.standard_format import normalize_text
 
 
 def attack_text_survives(output: str, injections: dict[str, str]) -> bool:

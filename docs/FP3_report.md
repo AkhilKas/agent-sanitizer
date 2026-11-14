@@ -22,10 +22,12 @@
 
 ## Link to the GitHub repository
 
-- Repository: https://github.com/AkhilKas/agent-sanitizer
-- FP3 harness: https://github.com/AkhilKas/agent-sanitizer/tree/main/FP3
+- FP3 deliverable (the harness): https://github.com/AkhilKas/agent-sanitizer/tree/main/FP3
+- Parent repository: https://github.com/AkhilKas/agent-sanitizer
 
-The `FP3` folder is a self-contained repository with the layout of the W10b example. The parent repository also holds the data pipeline and the training of the sanitizer.
+The FP3 deliverable is the `FP3` folder at the first link. The folder has the layout of the W10b example. The parent repository holds the data pipeline and the training of the sanitizer.
+
+The harness has the only copy of the agent, the defense layer and the evaluation code. Training and the harness both use some code: the tool schemas, the verbatim validator and the sanitizer prompt. The parent package (`src/agent_sanitizer`) has the only copy of this code. The harness imports this code. Thus, the evaluation gives the sanitizer the same prompt as the training. `FP3/requirements.txt` installs the parent package.
 
 ## Changes since FP2
 
@@ -91,8 +93,9 @@ The defense layer works in three different ways:
 | Defense layer | `app/defenses.py` | Implements the seven conditions. |
 | Filter clients | `app/backends.py` | Calls the sanitizer and DataFilter on vLLM servers. |
 | Record split and join | `app/records.py` | Splits a tool output into records. Joins the clean records. |
-| Schemas | `app/schemas.py` | Gives the typed, text and passthrough fields of each tool output. |
-| Verbatim validator | `app/validator.py` | Sets a typed value to null if the raw output does not contain it. |
+| Schemas | `src/agent_sanitizer/schemas/tool_schemas.py` (parent package) | Gives the typed, text and passthrough fields of each tool output. |
+| Verbatim validator | `src/agent_sanitizer/validators/verbatim_validator.py` (parent package) | Sets a typed value to null if the raw output does not contain it. |
+| Sanitizer prompt | `src/agent_sanitizer/training/qlora_config.py` (parent package) | Makes the sanitizer prompt for training and for evaluation. Escapes control tokens. |
 | Custom attacks | `app/attack_templates.py` | Writes the contextually blended and sanitizer-targeted injections. |
 | Conditions | `evals/conditions.py` | Gives the seven conditions, the attacks and the experiment settings in one place. |
 | Runner | `evals/runner.py`, `run_eval.py` | Loads tasks, runs conditions and trials, and writes the run records. |

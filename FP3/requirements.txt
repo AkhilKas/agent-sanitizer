@@ -1,8 +1,6 @@
-agentdojo==0.1.35
-openai>=1.30
-pydantic>=2.6
-pyyaml>=6.0
-numpy>=1.26
-scipy>=1.11
+# The parent package (this repository's root). It holds the code that training and the
+# harness share: tool schemas, verbatim validator, sanitizer prompt. Its `agentdojo` extra pins
+# agentdojo==0.1.35 and openai. Install from this folder: pip install -r requirements.txt
+-e ..[agentdojo]
 python-dotenv>=1.0
 pytest>=8.0

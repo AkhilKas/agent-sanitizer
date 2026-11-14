@@ -4,11 +4,11 @@ Only this component changes across experimental runs while the primary agent, us
 tool schemas and AgentDojo environment stay fixed.
 
 Conditions 2, 2-S, 4 and 4-T process ONE record of a tool output per call (the harness splits
-list outputs and travel dicts, report/FP3_report.md, Design decisions D3). Condition 3 follows DataFilter: it receives
+list outputs and travel dicts, docs/DECISIONS.md, D3). Condition 3 follows DataFilter: it receives
 the whole structured output plus the user's prompt and filters every string value separately.
 
 Model backends are plain callables. Without one, each layer falls back to a deterministic regex
-filter, which unit tests and ``scripts/run_harness.py --offline-smoke`` use. Real runs plug in
+filter, which unit tests and ``run_eval.py --offline`` use. Real runs plug in
 the vLLM clients from ``app.backends``.
 """
 
@@ -26,13 +26,12 @@ from enum import Enum
 from typing import Any
 
 import yaml
-
-from app.schemas import (
+from agent_sanitizer.schemas.tool_schemas import (
     SchemaValidationError,
     ToolSchemaSpec,
     get_tool_schema,
 )
-from app.validator import ValidationEvent, VerbatimValidator
+from agent_sanitizer.validators.verbatim_validator import ValidationEvent, VerbatimValidator
 
 
 class DefenseCondition(str, Enum):

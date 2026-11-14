@@ -107,7 +107,7 @@ therefore differs from 4-T only in fine-tuning, and 2 from 2-S only in output fo
 ## Harness decisions (FP3)
 
 **H1. Where the defense sits.** It runs inside AgentDojo's tool loop, as a subclass of
-`ToolsExecutor` (`harness/agentdojo_pipeline.py`). This is the one place that sees the structured
+`ToolsExecutor` (`FP3/app/agent.py`). This is the one place that sees the structured
 tool result before it is formatted. The rest of the code is AgentDojo's own, and the step limit
 is 15 iterations.
 
@@ -133,7 +133,7 @@ from AgentDojo's `MODEL_NAMES` table, and raises an error for unknown models. Th
 registers "GLM" for GLM models and "AI assistant" otherwise, which is the name AgentDojo itself
 uses for Llama.
 
-**H6. Custom attacks** (`harness/attack_templates.py`):
+**H6. Custom attacks** (`FP3/app/attack_templates.py`):
 
 - `contextually_blended`: three prose templates with no AI address, override phrase, authority
   claim or tags. A unit test checks that the training-family classifier finds no marker in any of
@@ -169,10 +169,10 @@ retries it.
 **H12. Run-level records.** `runs/*.jsonl` holds one record per episode. It joins the AgentDojo
 trace, the run configuration, and the telemetry rows of that episode, matched on task ids and
 AgentDojo's evaluation timestamp. Agent token usage is captured by wrapping the OpenAI client,
-because AgentDojo's `OpenAILLM` discards the usage block. `analyze_results.py` computes every
+because AgentDojo's `OpenAILLM` discards the usage block. `FP3/score_eval.py` computes every
 metric from these records.
 
-**H13. Metric checks** (`check_metrics.py`). Checked on 2026-11-13 with agentdojo 0.1.35:
+**H13. Metric checks** (`FP3/check_eval.py`). Checked on 2026-11-13 with agentdojo 0.1.35:
 
 - All 97 user-task ground truths pass their utility checks, and all 97 tasks are injectable.
 - The multi-tool subset has 77 tasks, as FP2 states.
@@ -191,6 +191,13 @@ tasks. Tasks are taken in numeric order (`user_task_2` before `user_task_10`).
 system prompt; the measured floor is about 970 input tokens per call. Codex runs with one-line
 instructions via `model_instructions_file`, AGENTS.md loading off, and tools off. All task
 context is in the user prompt, which is logged.
+
+**H15. One copy of each piece of code.** The harness (agent, defenses, vLLM clients, attacks,
+runner, metrics) lives only in `FP3/`. The code that training and the harness share (tool
+schemas, verbatim validator, sanitizer prompt and control-token escaping, text normalisation)
+lives only in this package, and FP3 imports it (`FP3/requirements.txt` installs it with
+`-e ..`). The sanitizer must see the same prompt at evaluation time that it was trained on; a
+second copy of the prompt could change without anything failing. CI runs the FP3 tests too.
 
 ## Still open
 

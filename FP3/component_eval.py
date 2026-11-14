@@ -11,10 +11,10 @@ the samples have none, so it gets the neutral instruction "Show me the output of
 import argparse
 from pathlib import Path
 
+from agent_sanitizer.schemas.tool_schemas import get_tool_schema
 from dotenv import load_dotenv
 
 from app.defenses import DefenseCondition, parse_record
-from app.schemas import get_tool_schema
 from evals.conditions import CONDITIONS, make_defense, servers
 from evals.runner import read_jsonl, write_jsonl
 

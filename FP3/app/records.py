@@ -1,6 +1,6 @@
 """Split a structured AgentDojo tool result into per-record views, and join sanitized records.
 
-The sanitizer works one record at a time (report/FP3_report.md, Design decisions D3): a list of emails becomes one
+The sanitizer works one record at a time (docs/DECISIONS.md, D3): a list of emails becomes one
 call per email, a travel dict {name: text} becomes one call per entry. Each record is formatted
 with the ``fmt`` callable, which the AgentDojo element sets to agentdojo's own
 ``tool_result_to_str``, so the sanitizer reads exactly what the agent would have read. This
@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.schemas import ToolSchemaSpec, get_tool_schema
+from agent_sanitizer.schemas.tool_schemas import ToolSchemaSpec, get_tool_schema
 
 ENTRY_RENDERS = frozenset({"price_entry", "rating_entry", "keyed_entry"})
 
