@@ -24,6 +24,10 @@ htmlcov/
 checkpoints/
 data/raw/
 data/processed/
+data/quarantine/
+data/generated/
+data/sft/
+data/final/
 results/
 logs/
 wandb/

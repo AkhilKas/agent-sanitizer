@@ -27,11 +27,18 @@ agentdojo = [
 ]
 train = [
     "torch>=2.2.0",
-    "transformers>=4.41.0",
+    # Qwen3-4B-Instruct-2507 (Qwen3ForCausalLM) needs transformers >= 4.51.
+    "transformers>=4.51.0",
+    "accelerate>=0.30.0",
     "peft>=0.11.0",
     "trl>=0.8.6",
     "bitsandbytes>=0.43.0",
     "outlines>=0.0.40",
+]
+# Dataset download/formatting (scripts/format_datasets.py).
+data = [
+    "huggingface_hub>=0.23.0",
+    "pyarrow>=15.0.0",
 ]
 
 [tool.setuptools.packages.find]
