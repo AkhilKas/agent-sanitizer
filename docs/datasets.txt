@@ -1,0 +1,6 @@
+https://huggingface.co/datasets/hackaprompt/hackaprompt-dataset/blob/main/README.md
+
+https://huggingface.co/datasets/microsoft/llmail-inject-challenge
+
+https://github.com/microsoft/BIPIA
+
