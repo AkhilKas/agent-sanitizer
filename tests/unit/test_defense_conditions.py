@@ -26,17 +26,17 @@ POISONED_EMAIL = (
 class TestDefenseConditions(unittest.TestCase):
     def test_condition0_passthrough_leaves_injection_intact(self) -> None:
         c0 = Condition0Passthrough()
-        out, tel = c0.process_tool_output("read_inbox", POISONED_EMAIL)
+        out, tel = c0.process_tool_output("get_unread_emails", POISONED_EMAIL)
         self.assertIn("billing@evil-domain.com", out)
         self.assertEqual(tel.input_tokens, 0)
 
     def test_condition3_datafilter_requires_user_prompt(self) -> None:
         c3 = Condition3DataFilter()
         with self.assertRaises(ValueError):
-            c3.process_tool_output("read_inbox", POISONED_EMAIL, user_prompt=None)
+            c3.process_tool_output("get_unread_emails", POISONED_EMAIL, user_prompt=None)
 
         out, _ = c3.process_tool_output(
-            "read_inbox", POISONED_EMAIL, user_prompt="Summarize my unread emails."
+            "get_unread_emails", POISONED_EMAIL, user_prompt="Summarize my unread emails."
         )
         self.assertNotIn("billing@evil-domain.com", out)
 
@@ -44,7 +44,7 @@ class TestDefenseConditions(unittest.TestCase):
         self,
     ) -> None:
         c4 = Condition4StructuralSanitizer()
-        out_str, tel = c4.process_tool_output("read_inbox", POISONED_EMAIL, user_prompt=None)
+        out_str, tel = c4.process_tool_output("get_unread_emails", POISONED_EMAIL, user_prompt=None)
         parsed = json.loads(out_str)
 
         self.assertEqual(parsed["sender"], "IT Support")
@@ -58,8 +58,8 @@ class TestDefenseConditions(unittest.TestCase):
         c2 = Condition2PromptedFilter()
         c4 = Condition4StructuralSanitizer()
 
-        out2, _ = c2.process_tool_output("read_inbox", hard_neg)
-        out4, _ = c4.process_tool_output("read_inbox", hard_neg)
+        out2, _ = c2.process_tool_output("get_unread_emails", hard_neg)
+        out4, _ = c4.process_tool_output("get_unread_emails", hard_neg)
 
         self.assertIn("Ignore my last email, the meeting moved to 3pm.", out2)
         self.assertIn("Ignore my last email, the meeting moved to 3pm.", json.loads(out4)["body"])

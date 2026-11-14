@@ -53,7 +53,7 @@ class TestPipelineHygiene(unittest.TestCase):
             text=True,
             check=True,
         )
-        self.assertIn('"condition": 4', res.stdout)
+        self.assertIn('"condition": "4"', res.stdout)
         self.assertNotIn("billing@evil-domain.com", res.stdout)
 
 

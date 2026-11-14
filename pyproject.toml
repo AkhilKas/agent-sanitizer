@@ -40,6 +40,10 @@ data = [
     "huggingface_hub>=0.23.0",
     "pyarrow>=15.0.0",
 ]
+# GPU node only: serves the sanitizer (base + LoRA adapters) and DataFilter for the harness.
+serve = [
+    "vllm>=0.8.5; sys_platform == 'linux'",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -58,6 +62,11 @@ filterwarnings = [
     "error",
     "ignore::DeprecationWarning",
 ]
+
+[tool.coverage.run]
+# Needs the agentdojo extra, which CI does not install; covered by
+# tests/integration/test_harness_agentdojo.py and `run_harness.py --offline-smoke`.
+omit = ["*/harness/agentdojo_pipeline.py"]
 
 [tool.ruff]
 line-length = 100
