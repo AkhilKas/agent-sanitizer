@@ -1,8 +1,8 @@
-# USEME: data pipeline and training
+# USEME: running the Group 4 pipeline
 
-This guide covers the four steps from public datasets to trained sanitizer adapters. Run the
-commands from the repository root. Each step writes files that the next one reads. Design choices
-behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
+This repository runs the whole study in five steps, from public datasets to the paper's tables.
+Run the commands from the repository root. Each step writes files that the next one reads.
+Design choices behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ```text
  public datasets ──(1) format_datasets ──┐
@@ -10,6 +10,9 @@ behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
  Claude Code / Codex ──(2) generate_samples records|payloads|sanitize ┘          │
                                                                                    │
                          (4) finetune_qlora  json ► adapter c4   text ► adapter c4t ◄┘
+                                         │
+                                         │
+                         (5) FP3/ harness: vLLM servers, AgentDojo runs, scores
 ```
 
 | step | script | runs on | needs |
@@ -18,18 +21,20 @@ behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
 | 2 | `generate_samples.py records/payloads/sanitize` | laptop | logged-in `claude` and/or `codex` CLI |
 | 3 | `build_dataset.py` | laptop | nothing (no model calls) |
 | 4 | `finetune_qlora.py` | GPU node (MPS/CPU for testing) | CUDA GPU, about 16 GB or more, for the study adapters |
+| 5 | `FP3/run_eval.py` and the other FP3 scripts | anywhere; filters on a GPU node | see [FP3/README.md](FP3/README.md) |
 
 ---
 
 ## 0. Setup
 
 ```bash
-uv sync --extra dev --extra data       # laptop: datasets, teacher calls, dataset build
-uv sync --extra dev --extra train      # GPU node: training
+uv sync --extra dev --extra data                      # laptop: data, teacher calls
+uv sync --extra dev --extra train --extra serve        # GPU node (Linux): training and vLLM
+cp .env.example .env                                   # optional for steps 1-4
 ```
 
-With pip, use `pip install -e ".[dev,data]"` or `pip install -e ".[dev,train]"`. Run `make ci`
-before every push: CI fails on lint errors or under 85% coverage.
+With pip, use `pip install -e ".[dev,data]"`. Run `make ci` before every push: CI fails
+on lint errors or under 85% coverage.
 
 Logins (each person does these once on their own machine):
 
@@ -210,6 +215,19 @@ python scripts/finetune_qlora.py --target-format json --device cpu \
 
 ---
 
+## 5. Evaluate: the FP3 harness in [FP3/](FP3/)
+
+The harness has its own guide, [FP3/README.md](FP3/README.md): serving the filter models with
+vLLM, AgentDojo runs for all seven conditions, the component evaluation on
+`data/final/test.jsonl`, scoring and the metric checks. This file does not repeat it, so the two
+cannot disagree.
+
+FP3 imports the tool schemas, the verbatim validator and the sanitizer prompt from this package
+(`pip install -r FP3/requirements.txt` installs it with `-e ..`). A change to the training prompt
+in `training/qlora_config.py` therefore reaches the harness with no copy to update.
+
+---
+
 ## Troubleshooting
 
 | symptom | fix |
@@ -221,4 +239,5 @@ python scripts/finetune_qlora.py --target-format json --device cpu \
 | `NOTE: no CUDA GPU, so this is plain LoRA` | expected on a Mac or CPU; train the study adapters on the CUDA GPU node |
 | `--device cuda was requested but is not available here` | use `--device auto`, or run on the GPU node |
 
-Tests: `make test` (unit and integration).
+Tests: `make test` (unit and integration). The harness tests are in `FP3/tests/`; run
+`python -m pytest` from `FP3/`.

@@ -28,7 +28,7 @@ data/quarantine/
 data/generated/
 data/sft/
 data/final/
-results/
+/results/
 logs/
 wandb/
 *.safetensors

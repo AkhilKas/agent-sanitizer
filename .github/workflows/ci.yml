@@ -58,8 +58,38 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Run Unit Tests (Schemas, Verbatim Validator, Conditions 0-4, Stats)
+      - name: Run Unit Tests (Schemas, Verbatim Validator, Data Pipeline, Dataset Builder)
         run: pytest tests/unit/ -m "unit" -v --cov=src/agent_sanitizer --cov-report=
 
       - name: Run Integration & Contamination Guard Tests
         run: pytest tests/integration/ -m "integration" -v --cov=src/agent_sanitizer --cov-append --cov-report=term-missing --cov-fail-under=85
+
+  fp3-harness:
+    name: FP3 Harness (Ruff + Pytest, imports the parent package)
+    needs: lint-and-format
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FP3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install the harness and the parent package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+
+      - name: Lint and format check
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run the harness tests (includes the offline end-to-end run)
+        run: python -m pytest

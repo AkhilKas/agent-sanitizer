@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
-import sys
 import unittest
 
 import pytest
@@ -45,16 +43,6 @@ class TestPipelineHygiene(unittest.TestCase):
             )
             self.assertIn(sample.tool_name, sft_text)
             self.assertNotIn("user_prompt", sft_text.lower())
-
-    def test_cli_dry_run_execution(self) -> None:
-        res = subprocess.run(
-            [sys.executable, "scripts/run_experiment.py", "--condition", "4", "--dry-run"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertIn('"condition": 4', res.stdout)
-        self.assertNotIn("billing@evil-domain.com", res.stdout)
 
 
 if __name__ == "__main__":
