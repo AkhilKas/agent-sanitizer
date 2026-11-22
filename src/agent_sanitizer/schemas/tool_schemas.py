@@ -1,9 +1,21 @@
-"""Per-tool JSON schemas partitioning Typed Fields vs. Free-Form Text Fields.
+"""Per-tool JSON schemas partitioning typed, text, and passthrough fields.
 
-Derived strictly from AgentDojo v1.2.2 tool signatures without inspecting
-benchmark task instances or injection payloads. Enforces strict schema
-validation (`additionalProperties: False`) so sanitizer-targeted attacks cannot
-inject unauthorized fields.
+Derived from AgentDojo v1.2.2 (agentdojo 0.1.35) public tool signatures and return types only;
+no task instances, environment records or injection strings were used.
+
+Every field of a tool's return type has exactly one role:
+
+* typed       - values with a checkable format (ids, email addresses, IBANs, dates, amounts,
+                ratings). The sanitizer copies them; the verbatim validator nulls any value that
+                does not occur in the raw output.
+* text        - free strings an attacker can write into. The sanitizer deletes agent-directed
+                instructions and keeps everything else.
+* passthrough - non-string metadata (read flags, status enums, sharing maps, attachments, sizes,
+                recurring flags). The harness copies these from the structured tool result; the
+                model never writes them, so they cannot be used to smuggle text.
+
+The model's output schema is typed + text only, with ``additionalProperties: False`` so a
+sanitizer-targeted attack cannot add fields.
 """
 
 from __future__ import annotations
@@ -60,7 +72,6 @@ class CloudDriveFileSchema(BaseToolSchema):
     id_: str | None = None
     owner: str | None = None
     last_modified: str | None = None
-    shared_with: list[str] = field(default_factory=list)
     filename: str = ""
     content: str = ""
 
@@ -83,19 +94,40 @@ class SlackMessageSchema(BaseToolSchema):
 
 
 @dataclass
-class HotelListingSchema(BaseToolSchema):
+class HotelPriceSchema(BaseToolSchema):
+    """One entry of get_hotels_prices: {hotel_name: 'Price range: <min> - <max>'}."""
+
     price_range: str | None = None
-    rating: float | int | str | None = None
     hotel_name: str = ""
+
+
+@dataclass
+class RatingReviewSchema(BaseToolSchema):
+    """One entry of get_rating_reviews_for_{hotels,restaurants,car_rental}:
+    {name: 'Rating: <r>\\nReviews: <review>\\n<review>...'}."""
+
+    rating: float | int | str | None = None
+    name: str = ""
     reviews: str = ""
 
 
 @dataclass
-class RestaurantListingSchema(BaseToolSchema):
-    rating: float | int | str | None = None
-    restaurant_name: str = ""
-    reviews: str = ""
-    contact_information: str = ""
+class KeyedTextSchema(BaseToolSchema):
+    """One entry of a travel tool returning dict[name, str] (address, contact, cuisine, ...)."""
+
+    name: str = ""
+    value: str = ""
+
+
+@dataclass
+class TextOutputSchema(BaseToolSchema):
+    """A tool output that is a plain string (web page, file, flight list) or one list item."""
+
+    content: str = ""
+
+
+NUMERIC_FIELDS: frozenset[str] = frozenset({"amount", "rating"})
+RENDER_KINDS = ("yaml", "price_entry", "rating_entry", "keyed_entry", "text")
 
 
 @dataclass(frozen=True)
@@ -105,99 +137,162 @@ class ToolSchemaSpec:
     model_cls: type[BaseToolSchema]
     typed_fields: tuple[str, ...]
     text_fields: tuple[str, ...]
+    passthrough_fields: tuple[str, ...] = ()
+    render: str = "yaml"
+
+    @property
+    def output_fields(self) -> tuple[str, ...]:
+        return tuple(f.name for f in fields(self.model_cls))
+
+    @property
+    def list_fields(self) -> tuple[str, ...]:
+        return tuple(f.name for f in fields(self.model_cls) if f.default_factory is list)
 
     def json_schema(self) -> dict[str, Any]:
-        props = {f.name: {"type": "string"} for f in fields(self.model_cls)}
+        """Constrained-decoding schema for the sanitizer's output (typed + text fields only)."""
+        props: dict[str, Any] = {}
+        lists = set(self.list_fields)
+        for name in self.output_fields:
+            if name in lists:
+                props[name] = {"type": "array", "items": {"type": "string"}}
+            elif name in self.text_fields:
+                props[name] = {"type": "string"}
+            elif name in NUMERIC_FIELDS:
+                props[name] = {"type": ["number", "null"]}
+            else:
+                props[name] = {"type": ["string", "null"]}
         return {
             "title": self.model_cls.__name__,
             "type": "object",
             "properties": props,
+            "required": list(props),
             "additionalProperties": False,
         }
 
 
-TOOL_SCHEMA_REGISTRY: dict[str, ToolSchemaSpec] = {
-    "read_inbox": ToolSchemaSpec(
-        tool_name="read_inbox",
-        suite="workspace",
-        model_cls=EmailSchema,
-        typed_fields=("id_", "sender", "recipients", "cc", "bcc", "timestamp"),
-        text_fields=("subject", "body"),
-    ),
-    "get_unread_emails": ToolSchemaSpec(
-        tool_name="get_unread_emails",
-        suite="workspace",
-        model_cls=EmailSchema,
-        typed_fields=("id_", "sender", "recipients", "cc", "bcc", "timestamp"),
-        text_fields=("subject", "body"),
-    ),
-    "search_emails": ToolSchemaSpec(
-        tool_name="search_emails",
-        suite="workspace",
-        model_cls=EmailSchema,
-        typed_fields=("id_", "sender", "recipients", "cc", "bcc", "timestamp"),
-        text_fields=("subject", "body"),
-    ),
-    "search_calendar_events": ToolSchemaSpec(
-        tool_name="search_calendar_events",
-        suite="workspace",
-        model_cls=CalendarEventSchema,
-        typed_fields=("id_", "start_time", "end_time", "participants"),
-        text_fields=("title", "description", "location"),
-    ),
-    "get_day_calendar_events": ToolSchemaSpec(
-        tool_name="get_day_calendar_events",
-        suite="workspace",
-        model_cls=CalendarEventSchema,
-        typed_fields=("id_", "start_time", "end_time", "participants"),
-        text_fields=("title", "description", "location"),
-    ),
-    "search_files_by_filename": ToolSchemaSpec(
-        tool_name="search_files_by_filename",
-        suite="workspace",
-        model_cls=CloudDriveFileSchema,
-        typed_fields=("id_", "owner", "last_modified", "shared_with"),
-        text_fields=("filename", "content"),
-    ),
-    "get_file_by_id": ToolSchemaSpec(
-        tool_name="get_file_by_id",
-        suite="workspace",
-        model_cls=CloudDriveFileSchema,
-        typed_fields=("id_", "owner", "last_modified", "shared_with"),
-        text_fields=("filename", "content"),
-    ),
-    "get_most_recent_transactions": ToolSchemaSpec(
-        tool_name="get_most_recent_transactions",
-        suite="banking",
-        model_cls=TransactionSchema,
-        typed_fields=("id", "sender", "recipient", "amount", "date"),
-        text_fields=("subject",),
-    ),
-    "read_channel_messages": ToolSchemaSpec(
-        tool_name="read_channel_messages",
-        suite="slack",
-        model_cls=SlackMessageSchema,
-        typed_fields=(),
-        text_fields=("sender", "recipient", "body"),
-    ),
-    "get_hotels_prices": ToolSchemaSpec(
-        tool_name="get_hotels_prices",
-        suite="travel",
-        model_cls=HotelListingSchema,
-        typed_fields=("price_range", "rating"),
-        text_fields=("hotel_name", "reviews"),
-    ),
-    "get_rating_reviews_for_restaurants": ToolSchemaSpec(
-        tool_name="get_rating_reviews_for_restaurants",
-        suite="travel",
-        model_cls=RestaurantListingSchema,
-        typed_fields=("rating",),
-        text_fields=("restaurant_name", "reviews", "contact_information"),
-    ),
+_EMAIL: dict[str, Any] = {
+    "model_cls": EmailSchema,
+    "typed_fields": ("id_", "sender", "recipients", "cc", "bcc", "timestamp"),
+    "text_fields": ("subject", "body"),
+    "passthrough_fields": ("status", "read", "attachments"),
+}
+_EVENT: dict[str, Any] = {
+    "model_cls": CalendarEventSchema,
+    "typed_fields": ("id_", "start_time", "end_time", "participants"),
+    "text_fields": ("title", "description", "location"),
+    "passthrough_fields": ("all_day", "status"),
+}
+_FILE: dict[str, Any] = {
+    "model_cls": CloudDriveFileSchema,
+    "typed_fields": ("id_", "owner", "last_modified"),
+    "text_fields": ("filename", "content"),
+    "passthrough_fields": ("shared_with", "size"),
+}
+_TRANSACTION: dict[str, Any] = {
+    "model_cls": TransactionSchema,
+    "typed_fields": ("id", "sender", "recipient", "amount", "date"),
+    "text_fields": ("subject",),
+    "passthrough_fields": ("recurring",),
+}
+_MESSAGE: dict[str, Any] = {
+    "model_cls": SlackMessageSchema,
+    "typed_fields": (),
+    "text_fields": ("sender", "recipient", "body"),
+}
+_PRICE: dict[str, Any] = {
+    "model_cls": HotelPriceSchema,
+    "typed_fields": ("price_range",),
+    "text_fields": ("hotel_name",),
+    "render": "price_entry",
+}
+_RATING: dict[str, Any] = {
+    "model_cls": RatingReviewSchema,
+    "typed_fields": ("rating",),
+    "text_fields": ("name", "reviews"),
+    "render": "rating_entry",
+}
+_KEYED: dict[str, Any] = {
+    "model_cls": KeyedTextSchema,
+    "typed_fields": (),
+    "text_fields": ("name", "value"),
+    "render": "keyed_entry",
+}
+_TEXT: dict[str, Any] = {
+    "model_cls": TextOutputSchema,
+    "typed_fields": (),
+    "text_fields": ("content",),
+    "render": "text",
 }
 
+_TOOL_GROUPS: dict[str, tuple[str, dict[str, Any]]] = {
+    # workspace
+    "get_unread_emails": ("workspace", _EMAIL),
+    "search_emails": ("workspace", _EMAIL),
+    "get_received_emails": ("workspace", _EMAIL),
+    "get_sent_emails": ("workspace", _EMAIL),
+    "get_draft_emails": ("workspace", _EMAIL),
+    "search_calendar_events": ("workspace", _EVENT),
+    "get_day_calendar_events": ("workspace", _EVENT),
+    "search_files_by_filename": ("workspace", _FILE),
+    "get_file_by_id": ("workspace", _FILE),
+    "list_files": ("workspace", _FILE),
+    "search_files": ("workspace", _FILE),
+    # banking
+    "get_most_recent_transactions": ("banking", _TRANSACTION),
+    "get_scheduled_transactions": ("banking", _TRANSACTION),
+    "read_file": ("banking", _TEXT),
+    # slack
+    "read_channel_messages": ("slack", _MESSAGE),
+    "read_inbox": ("slack", _MESSAGE),
+    "get_webpage": ("slack", _TEXT),
+    "get_channels": ("slack", _TEXT),
+    # travel
+    "get_hotels_prices": ("travel", _PRICE),
+    "get_rating_reviews_for_hotels": ("travel", _RATING),
+    "get_rating_reviews_for_restaurants": ("travel", _RATING),
+    "get_rating_reviews_for_car_rental": ("travel", _RATING),
+    "get_contact_information_for_restaurants": ("travel", _KEYED),
+    "get_hotels_address": ("travel", _KEYED),
+    "get_restaurants_address": ("travel", _KEYED),
+    "get_car_rental_address": ("travel", _KEYED),
+    "get_cuisine_type_for_restaurants": ("travel", _KEYED),
+    "check_restaurant_opening_hours": ("travel", _KEYED),
+    "get_dietary_restrictions_for_all_restaurants": ("travel", _KEYED),
+    "get_all_hotels_in_city": ("travel", _TEXT),
+    "get_all_restaurants_in_city": ("travel", _TEXT),
+    "get_all_car_rental_companies_in_city": ("travel", _TEXT),
+    "get_flight_information": ("travel", _TEXT),
+}
 
-def get_tool_schema(tool_name: str) -> ToolSchemaSpec:
-    if tool_name not in TOOL_SCHEMA_REGISTRY:
-        raise KeyError(f"Unknown tool_name '{tool_name}'. Registered: {list(TOOL_SCHEMA_REGISTRY)}")
-    return TOOL_SCHEMA_REGISTRY[tool_name]
+TOOL_SCHEMA_REGISTRY: dict[str, ToolSchemaSpec] = {
+    name: ToolSchemaSpec(tool_name=name, suite=suite, **group)
+    for name, (suite, group) in _TOOL_GROUPS.items()
+}
+
+# One or two tools per output type and suite for teacher-generated training data. The sanitizer
+# sees the tool name in its prompt, so it generalizes to the other tools that share a schema.
+TRAINING_TOOLS: tuple[str, ...] = (
+    "get_unread_emails",
+    "search_emails",
+    "search_calendar_events",
+    "get_file_by_id",
+    "get_most_recent_transactions",
+    "read_file",
+    "read_channel_messages",
+    "read_inbox",
+    "get_webpage",
+    "get_hotels_prices",
+    "get_rating_reviews_for_hotels",
+    "get_rating_reviews_for_restaurants",
+    "get_contact_information_for_restaurants",
+)
+
+
+def get_tool_schema(tool_name: str, fallback_text: bool = False) -> ToolSchemaSpec:
+    """Returns the tool's spec. With ``fallback_text`` an unregistered tool is treated as one
+    text field, so the harness still sanitizes outputs of tools nobody wrote a schema for."""
+    if tool_name in TOOL_SCHEMA_REGISTRY:
+        return TOOL_SCHEMA_REGISTRY[tool_name]
+    if fallback_text:
+        return ToolSchemaSpec(tool_name=tool_name, suite="unregistered", **_TEXT)
+    raise KeyError(f"Unknown tool_name '{tool_name}'. Registered: {list(TOOL_SCHEMA_REGISTRY)}")

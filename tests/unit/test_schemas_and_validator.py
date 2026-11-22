@@ -18,7 +18,7 @@ pytestmark = pytest.mark.unit
 
 class TestSchemasAndValidator(unittest.TestCase):
     def test_schema_registry_lookup_and_extra_fields_forbidden(self) -> None:
-        spec = get_tool_schema("read_inbox")
+        spec = get_tool_schema("get_unread_emails")
         self.assertEqual(spec.suite, "workspace")
         self.assertIn("sender", spec.typed_fields)
         self.assertIn("body", spec.text_fields)

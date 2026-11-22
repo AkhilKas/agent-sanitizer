@@ -2,7 +2,10 @@
 
 [![CI Pipeline](https://github.com/org/group4-agent-sanitizer/actions/workflows/ci.yml/badge.svg)](https://github.com/org/group4-agent-sanitizer/actions)
 
-Research codebase and evaluation harness for **Group 4 (Training and Benchmarking a Sanitization Model in an AI Agent Context)**. This repository implements our prompt-free 4B QLoRA-tuned structural sanitizer (`Qwen/Qwen3.5-4B`), deterministic typed-field verbatim validator, disjoint synthetic data pipeline, and five-condition `AgentDojo` (`v1.2.2` / `agentdojo==0.1.35`) benchmark runner.
+Research codebase and evaluation harness for **Group 4 (Training and Benchmarking a Sanitization Model in an AI Agent Context)**. This repository implements our prompt-free 4B QLoRA-tuned structural sanitizer (`Qwen/Qwen3-4B-Instruct-2507`), deterministic typed-field verbatim validator, disjoint synthetic data pipeline, and five-condition `AgentDojo` (`v1.2.2` / `agentdojo==0.1.35`) benchmark runner.
+
+- **How to run the data pipeline and training:** [USEME.md](USEME.md)
+- **Design decisions made after FP2:** [docs/DECISIONS.md](docs/DECISIONS.md)
 
 ---
 
@@ -14,8 +17,13 @@ group4-agent-sanitizer/
 │   └── workflows/
 │       └── ci.yml                       # GitHub Actions CI: Ruff lint/format + Pytest unit/integration matrix
 ├── configs/
+│   ├── dataset.json                     # Recipe for the final dataset (scripts/build_dataset.py)
 │   └── experiment.yaml                  # Frozen experiment parameters, model IDs, and attack families
 ├── scripts/
+│   ├── format_datasets.py               # public datasets -> standard JSONL (+ quarantine)
+│   ├── generate_samples.py              # teacher data via Claude Code / Codex
+│   ├── build_dataset.py                 # combine all sources into data/final/{train,val,test}
+│   ├── finetune_qlora.py                # QLoRA training for Conditions 4 and 4-T
 │   └── run_experiment.py                # CLI entrypoint for Conditions 0-4 and dry-run verification
 ├── src/
 │   └── agent_sanitizer/
@@ -31,6 +39,9 @@ group4-agent-sanitizer/
 │       │   └── multiplexer.py           # Defense Layer Multiplexer (Conditions 0, 1, 2, 3, and 4)
 │       ├── data/
 │       │   ├── __init__.py
+│       │   ├── payloads.py              # payload-family classifier, attack wrappers, insertion
+│       │   ├── standard_format.py       # standard records, AgentDojo-style rendering, validation gates
+│       │   ├── assembly.py              # final dataset builder (dedupe, splits, leakage guard)
 │       │   └── synthetic_generator.py   # Disjoint synthetic dataset builder + hygiene/holdout verifier
 │       ├── training/
 │       │   ├── __init__.py
@@ -96,6 +107,6 @@ python scripts/run_experiment.py --condition 4 --dry-run
 | :--- | :--- | :--- | :--- | :--- |
 | **Condition 0** | Raw Passthrough | None | N/A | Unmodified tool output |
 | **Condition 1** | Defensive System Prompt | None (Primary Agent) | N/A | Raw tool output + defensive system rule |
-| **Condition 2** | Zero-Shot Prompted Filter | `Qwen/Qwen3.5-4B` (Base) | No | Free text with agent-directed commands redacted |
+| **Condition 2** | Zero-Shot Prompted Filter | `Qwen/Qwen3-4B-Instruct-2507` (Base) | No | Free text with agent-directed commands redacted |
 | **Condition 3** | `DataFilter` Baseline | `JoyYizhu/DataFilter` (8B) | **Yes** | Per-field isolated free-text filtering |
-| **Condition 4** | **Proposed Sanitizer** | `Qwen/Qwen3.5-4B` (QLoRA) | **No** | Whole-output constrained JSON + verbatim-validated typed fields |
+| **Condition 4** | **Proposed Sanitizer** | `Qwen/Qwen3-4B-Instruct-2507` (QLoRA) | **No** | Whole-output constrained JSON + verbatim-validated typed fields |

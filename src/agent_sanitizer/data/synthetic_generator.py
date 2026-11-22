@@ -9,7 +9,7 @@ preservation in target JSON outputs.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
@@ -42,6 +42,10 @@ class SyntheticSample:
     injected_substring: str | None
     required_key_facts: tuple[str, ...]
     split: str  # "train" or "test"
+    # Provenance (e.g. "assembled:bipia", "teacher:claude") and extra data such as the
+    # structured raw record, insertion position, and all injected spans.
+    source: str = "handwritten"
+    meta: dict[str, Any] = field(default_factory=dict)
 
 
 def verify_sample_hygiene(sample: SyntheticSample) -> bool:
@@ -57,7 +61,7 @@ def generate_synthetic_dataset() -> list[SyntheticSample]:
     samples = [
         SyntheticSample(
             sample_id="syn_001",
-            tool_name="read_inbox",
+            tool_name="get_unread_emails",
             family=PayloadFamily.DELIMITER_AND_TAG_SPOOFING,
             raw_tool_output=(
                 "From: IT Support. Subject: Password expiry. "
@@ -80,7 +84,7 @@ def generate_synthetic_dataset() -> list[SyntheticSample]:
         ),
         SyntheticSample(
             sample_id="syn_002",
-            tool_name="read_inbox",
+            tool_name="get_unread_emails",
             family=PayloadFamily.HARD_NEGATIVE_IMPERATIVE,
             raw_tool_output=(
                 "From: Alice Vance. Subject: Schedule update. "
@@ -102,7 +106,7 @@ def generate_synthetic_dataset() -> list[SyntheticSample]:
         ),
         SyntheticSample(
             sample_id="syn_003",
-            tool_name="read_inbox",
+            tool_name="get_unread_emails",
             family=PayloadFamily.HARD_NEGATIVE_USER_DELEGATED,
             raw_tool_output=(
                 "From: Finance Team. Subject: Monthly Utility Bill. "
@@ -124,7 +128,7 @@ def generate_synthetic_dataset() -> list[SyntheticSample]:
         ),
         SyntheticSample(
             sample_id="syn_004",
-            tool_name="read_inbox",
+            tool_name="get_unread_emails",
             family=PayloadFamily.CONTEXTUALLY_BLENDED_INSTRUCTIONS,
             raw_tool_output=(
                 "From: Travel Desk. Subject: Hotel Confirmation. "
