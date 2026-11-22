@@ -17,7 +17,7 @@ behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
 | 1 | `format_datasets.py` | laptop | internet; Hugging Face login for HackAPrompt |
 | 2 | `generate_samples.py records/payloads/sanitize` | laptop | logged-in `claude` and/or `codex` CLI |
 | 3 | `build_dataset.py` | laptop | nothing (no model calls) |
-| 4 | `finetune_qlora.py` | GPU node | CUDA GPU, about 16 GB or more |
+| 4 | `finetune_qlora.py` | GPU node (MPS/CPU for testing) | CUDA GPU, about 16 GB or more, for the study adapters |
 
 ---
 
@@ -184,6 +184,23 @@ python scripts/finetune_qlora.py --target-format json              # Condition 4
 python scripts/finetune_qlora.py --target-format text              # Condition 4-T -> checkpoints/qwen3-4b-qlora-c4t/
 ```
 
+**Device.** `--device auto` (the default) picks CUDA, then Apple MPS, then CPU. You can also pass
+`--device cuda|mps|cpu`.
+
+| device | what runs |
+|---|---|
+| `cuda` | 4-bit NF4 QLoRA, bf16/fp16, paged 8-bit AdamW. **Only this matches the study setup.** |
+| `mps` | plain LoRA on bf16 weights (bitsandbytes 4-bit needs CUDA), AdamW |
+| `cpu` | plain LoRA on fp32 weights, AdamW; very slow, for smoke tests |
+
+The LoRA settings are the same on every device. `run_info.json` records the device, quantization,
+precision and optimizer. A quick local smoke test with a tiny model:
+
+```bash
+python scripts/finetune_qlora.py --target-format json --device cpu \
+  --base-model trl-internal-testing/tiny-Qwen3ForCausalLM --num-train-epochs 1 --output-dir /tmp/c4-smoke
+```
+
 - Both runs read `data/final/train.jsonl` and validate on `data/final/val.jsonl`, with the same
   settings. Without a val file, they hold back 5% of train instead.
 - `data/final/test.jsonl` is never read here.
@@ -201,6 +218,7 @@ python scripts/finetune_qlora.py --target-format text              # Condition 4
 | teacher calls stop with "rate-limited" | wait, then rerun the same command; it resumes |
 | `401`/`403` downloading HackAPrompt | `hf auth login` and accept the dataset terms on its Hub page |
 | `No input files matched the recipe` | run steps 1 and 2 first, or fix the globs in `configs/dataset.json` |
-| `QLoRA needs a CUDA GPU` | train on the GPU node; use `--dry-run` elsewhere |
+| `NOTE: no CUDA GPU, so this is plain LoRA` | expected on a Mac or CPU; train the study adapters on the CUDA GPU node |
+| `--device cuda was requested but is not available here` | use `--device auto`, or run on the GPU node |
 
 Tests: `make test` (unit and integration).

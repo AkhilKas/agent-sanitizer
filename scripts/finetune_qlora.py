@@ -17,10 +17,20 @@ docs/DECISIONS.md D5). The loader below also copes with multimodal checkpoints (
 the vision tower), so --base-model can point elsewhere for comparisons. Special-token strings in
 tool outputs are escaped by ``format_sft_prompt``, the same function inference uses (D6).
 
+Device selection (--device, default auto: CUDA, then MPS, then CPU):
+
+    cuda   4-bit NF4 QLoRA, bf16/fp16 compute, paged 8-bit AdamW (the study setting)
+    mps    plain LoRA on bf16 weights (bitsandbytes 4-bit needs CUDA), AdamW
+    cpu    plain LoRA on fp32 weights, AdamW; very slow, for smoke tests only
+
+The LoRA settings are the same on every device, but only CUDA runs match the QLoRA setup of the
+study; the device and quantization are recorded in run_info.json.
+
 Usage:
     python scripts/finetune_qlora.py --target-format json --dry-run            # no GPU needed
     python scripts/finetune_qlora.py --target-format json --output-dir checkpoints/c4
     python scripts/finetune_qlora.py --target-format text --output-dir checkpoints/c4t
+    python scripts/finetune_qlora.py --target-format json --device cpu --max-samples 8
 """
 
 from __future__ import annotations
@@ -124,21 +134,82 @@ class PadCollator:
 # --------------------------------------------------------------------------------------------
 
 
-def load_quantized_model(name: str, compute_dtype: Any) -> Any:
-    """Loads the 4-bit model with the first Auto class that maps every checkpoint weight.
+def mps_available() -> bool:
+    import torch
 
-    A class that silently skips weights would train a partly random model, so any load that
-    reports missing keys is rejected and the next class is tried.
+    backend = getattr(torch.backends, "mps", None)
+    return bool(backend and backend.is_available())
+
+
+def resolve_device(requested: str) -> str:
+    """Returns 'cuda', 'mps' or 'cpu'. 'auto' picks the first available in that order."""
+    import torch
+
+    available = {"cuda": torch.cuda.is_available(), "mps": mps_available(), "cpu": True}
+    if requested == "auto":
+        return next(d for d in ("cuda", "mps", "cpu") if available[d])
+    if not available[requested]:
+        raise SystemExit(f"--device {requested} was requested but is not available here.")
+    return requested
+
+
+def device_settings(device: str) -> dict[str, Any]:
+    """Precision, quantization and optimizer for each device (see the module docstring)."""
+    import torch
+
+    if device == "cuda":
+        bf16 = torch.cuda.is_bf16_supported()
+        return {
+            "dtype": torch.bfloat16 if bf16 else torch.float16,
+            "quantize": True,
+            "bf16": bf16,
+            "fp16": not bf16,
+            "optim": "paged_adamw_8bit",
+            "precision": "bf16" if bf16 else "fp16",
+        }
+    if device == "mps":
+        # Weights in bf16 to fit a 4B model in unified memory; peft keeps the LoRA weights in
+        # fp32. No AMP flags: Trainer's fp16/bf16 mixed precision is CUDA-oriented.
+        return {
+            "dtype": torch.bfloat16,
+            "quantize": False,
+            "bf16": False,
+            "fp16": False,
+            "optim": "adamw_torch",
+            "precision": "bf16 weights",
+        }
+    return {
+        "dtype": torch.float32,
+        "quantize": False,
+        "bf16": False,
+        "fp16": False,
+        "optim": "adamw_torch",
+        "precision": "fp32",
+    }
+
+
+def load_model(name: str, dtype: Any, device: str, quantize: bool) -> Any:
+    """Loads the model with the first Auto class that maps every checkpoint weight.
+
+    With ``quantize`` (CUDA only) the weights are 4-bit NF4; otherwise they load unquantized in
+    ``dtype`` on ``device``. A class that silently skips weights would train a partly random
+    model, so any load that reports missing keys is rejected and the next class is tried.
     """
     import transformers
-    from transformers import BitsAndBytesConfig
 
-    bnb = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_use_double_quant=True,
-        bnb_4bit_compute_dtype=compute_dtype,
-    )
+    load_kwargs: dict[str, Any] = {"dtype": dtype, "output_loading_info": True}
+    if quantize:
+        from transformers import BitsAndBytesConfig
+
+        load_kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=dtype,
+        )
+        load_kwargs["device_map"] = "auto"
+    else:
+        load_kwargs["device_map"] = {"": device}
     errors = []
     for cls_name in (
         "AutoModelForCausalLM",
@@ -149,13 +220,7 @@ def load_quantized_model(name: str, compute_dtype: Any) -> Any:
         if cls is None:
             continue
         try:
-            model, info = cls.from_pretrained(
-                name,
-                quantization_config=bnb,
-                dtype=compute_dtype,
-                device_map="auto",
-                output_loading_info=True,
-            )
+            model, info = cls.from_pretrained(name, **load_kwargs)
         except (ValueError, KeyError, OSError, TypeError) as exc:
             errors.append(f"{cls_name}: {exc}")
             continue
@@ -220,6 +285,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--dry-run", action="store_true", help="build and tokenize data; no training"
     )
+    parser.add_argument(
+        "--device",
+        choices=["auto", "cuda", "mps", "cpu"],
+        default="auto",
+        help="auto: CUDA, then MPS, then CPU. Only CUDA uses 4-bit QLoRA.",
+    )
     for f in fields(QLoRATrainingConfig):
         parser.add_argument(
             f"--{f.name.replace('_', '-')}", type=type(getattr(defaults, f.name)), default=None
@@ -271,15 +342,26 @@ def main(argv: list[str] | None = None) -> None:
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import Trainer, TrainingArguments
 
-    if not torch.cuda.is_available():
-        raise SystemExit("QLoRA needs a CUDA GPU. Use --dry-run to check the data on this machine.")
-    bf16 = torch.cuda.is_bf16_supported()
-    compute_dtype = torch.bfloat16 if bf16 else torch.float16
+    device = resolve_device(args.device)
+    settings = device_settings(device)
+    print(
+        f"device={device} precision={settings['precision']} "
+        f"quantization={'4-bit NF4' if settings['quantize'] else 'none'} optim={settings['optim']}"
+    )
+    if device != "cuda":
+        print(
+            "NOTE: no CUDA GPU, so this is plain LoRA, not 4-bit QLoRA. Use it for testing; "
+            "train the study adapters on a CUDA GPU."
+        )
     torch.manual_seed(cfg.seed)
 
-    model = load_quantized_model(cfg.base_model, compute_dtype)
+    model = load_model(cfg.base_model, settings["dtype"], device, settings["quantize"])
     model.config.use_cache = False
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    if settings["quantize"]:
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    else:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        model.enable_input_require_grads()
     targets = language_linear_modules(model)
     model = get_peft_model(
         model,
@@ -309,9 +391,10 @@ def main(argv: list[str] | None = None) -> None:
         eval_strategy="epoch" if val_tok else "no",
         save_strategy="epoch",
         save_total_limit=2,
-        bf16=bf16,
-        fp16=not bf16,
-        optim="paged_adamw_8bit",
+        bf16=settings["bf16"],
+        fp16=settings["fp16"],
+        optim=settings["optim"],
+        use_cpu=device == "cpu",
         gradient_checkpointing=True,
         gradient_checkpointing_kwargs={"use_reentrant": False},
         report_to="none",
@@ -344,7 +427,10 @@ def main(argv: list[str] | None = None) -> None:
         "n_val": len(val_tok),
         "dropped": {"train": rep_train, "val": rep_val},
         "lora_target_modules": len(targets),
-        "precision": "bf16" if bf16 else "fp16",
+        "device": device,
+        "quantization": "4-bit NF4" if settings["quantize"] else "none",
+        "precision": settings["precision"],
+        "optim": settings["optim"],
         "train_metrics": result.metrics,
         "eval_metrics": trainer.evaluate() if val_tok else None,
     }
