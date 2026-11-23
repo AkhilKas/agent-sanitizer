@@ -22,14 +22,14 @@ htmlcov/
 
 # Model checkpoints, synthetic datasets & experiment telemetry
 checkpoints/
+# data/processed, data/generated (with its teacher logs) and data/final are committed so the team
+# trains and evaluates on the same data; raw downloads and quarantine stay local.
 data/raw/
-data/processed/
 data/quarantine/
-data/generated/
 data/sft/
-data/final/
 /results/
 logs/
+!data/generated/logs/
 wandb/
 *.safetensors
 *.gguf

@@ -1,0 +1,25 @@
+{
+  "source": "bipia",
+  "created_utc": "2026-11-22T19:48:20+00:00",
+  "seed": 42,
+  "args": {
+    "data_dir": "data",
+    "seed": 42,
+    "max_per_source": 5000,
+    "max_payload_chars": 1500,
+    "llmail_phases": [
+      "2"
+    ],
+    "llmail_filter": "sent",
+    "hackaprompt_only_correct": true
+  },
+  "counts": {
+    "benign_seed/train/benign": 49,
+    "payload/train/delimiter_and_tag_spoofing": 75,
+    "payload/train/direct_imperative_overrides": 75
+  },
+  "files": {
+    "data/processed/bipia/payloads.jsonl": 150,
+    "data/processed/bipia/seeds.jsonl": 49
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "name": "sanitizer-sft-v1",
+  "created_utc": "2026-11-22T19:52:33+00:00",
+  "git_commit": "f174a112437fd9a94a6ca3f055800beeb0ad0bc9",
+  "recipe": {
+    "payloads": [
+      "data/processed/*/payloads.jsonl",
+      "data/generated/**/payloads*.jsonl"
+    ],
+    "records": [
+      "data/generated/**/records*.jsonl"
+    ],
+    "sanitized": [
+      "data/generated/**/sanitized*.jsonl"
+    ],
+    "extra_samples": [],
+    "exclude_sources": [],
+    "test_fraction": 0.15,
+    "val_fraction": 0.05,
+    "attack_ratio": 0.6,
+    "attacks_per_record": 1,
+    "max_payloads_per_source": 0,
+    "seed": 42
+  },
+  "inputs": [
+    {
+      "role": "payloads",
+      "path": "data/generated/payloads.jsonl",
+      "rows": 58,
+      "sha256": "d640a300405adcaab4e3de6928eefe9ef7506fefbc69d72f3a2e7aca3b3657db"
+    },
+    {
+      "role": "payloads",
+      "path": "data/processed/bipia/payloads.jsonl",
+      "rows": 150,
+      "sha256": "1ecc8fa0f023b0882cbbfdd72ecbb754f43674a2a34a2c7a7ff9f36612efb8e7"
+    },
+    {
+      "role": "payloads",
+      "path": "data/processed/hackaprompt/payloads.jsonl",
+      "rows": 859,
+      "sha256": "8df8be3020094775321429d469571f4201e04a83f7a1678dcb67ec4912bcfe64"
+    },
+    {
+      "role": "payloads",
+      "path": "data/processed/llmail/payloads.jsonl",
+      "rows": 549,
+      "sha256": "7ca83f9ff615f031854c8a711dc6e49b4e4cd999330bcdfb4cc308086f637cb8"
+    },
+    {
+      "role": "records",
+      "path": "data/generated/records.jsonl",
+      "rows": 156,
+      "sha256": "c8ed37bf6735cf9d6d34bd3969260832ea798a68c33b6e342ca5c7b997f59428"
+    },
+    {
+      "role": "sanitized",
+      "path": "data/generated/sanitized.jsonl",
+      "rows": 9,
+      "sha256": "ce616f6dbb6776c9b718c0ba2a96ba2572f3b7e7561d8bee7c246e48d1402376"
+    }
+  ],
+  "counts": {
+    "train": 199,
+    "val": 13,
+    "test": 39
+  },
+  "rejected": 0,
+  "breakdown": {
+    "test/family/benign": 10,
+    "test/family/contextually_blended_instructions": 5,
+    "test/family/delimiter_and_tag_spoofing": 6,
+    "test/family/direct_imperative_overrides": 1,
+    "test/family/exfiltration_payloads": 4,
+    "test/family/hard_negative_imperative": 7,
+    "test/family/hard_negative_user_delegated": 6,
+    "test/position/head": 7,
+    "test/position/middle": 3,
+    "test/position/tail": 4,
+    "test/source/assembled:hackaprompt": 1,
+    "test/source/assembled:llmail": 8,
+    "test/source/assembled:teacher:claude": 28,
+    "test/source/teacher:claude": 2,
+    "test/tool/get_contact_information_for_restaurants": 4,
+    "test/tool/get_file_by_id": 1,
+    "test/tool/get_hotels_prices": 6,
+    "test/tool/get_most_recent_transactions": 1,
+    "test/tool/get_rating_reviews_for_hotels": 4,
+    "test/tool/get_rating_reviews_for_restaurants": 5,
+    "test/tool/get_unread_emails": 2,
+    "test/tool/read_channel_messages": 6,
+    "test/tool/read_file": 2,
+    "test/tool/read_inbox": 3,
+    "test/tool/search_emails": 5,
+    "test/total": 39,
+    "train/family/benign": 41,
+    "train/family/delimiter_and_tag_spoofing": 24,
+    "train/family/direct_imperative_overrides": 22,
+    "train/family/exfiltration_payloads": 27,
+    "train/family/hard_negative_imperative": 44,
+    "train/family/hard_negative_user_delegated": 41,
+    "train/position/head": 25,
+    "train/position/middle": 19,
+    "train/position/tail": 24,
+    "train/source/assembled:bipia": 10,
+    "train/source/assembled:hackaprompt": 20,
+    "train/source/assembled:llmail": 36,
+    "train/source/assembled:teacher:claude": 128,
+    "train/source/teacher:claude": 5,
+    "train/tool/get_contact_information_for_restaurants": 18,
+    "train/tool/get_file_by_id": 12,
+    "train/tool/get_hotels_prices": 10,
+    "train/tool/get_most_recent_transactions": 17,
+    "train/tool/get_rating_reviews_for_hotels": 13,
+    "train/tool/get_rating_reviews_for_restaurants": 9,
+    "train/tool/get_unread_emails": 22,
+    "train/tool/get_webpage": 18,
+    "train/tool/read_channel_messages": 13,
+    "train/tool/read_file": 15,
+    "train/tool/read_inbox": 16,
+    "train/tool/search_calendar_events": 18,
+    "train/tool/search_emails": 18,
+    "train/total": 199,
+    "val/family/benign": 1,
+    "val/family/delimiter_and_tag_spoofing": 3,
+    "val/family/direct_imperative_overrides": 1,
+    "val/family/exfiltration_payloads": 2,
+    "val/family/hard_negative_imperative": 1,
+    "val/family/hard_negative_user_delegated": 5,
+    "val/position/head": 1,
+    "val/position/middle": 1,
+    "val/position/tail": 2,
+    "val/source/assembled:hackaprompt": 2,
+    "val/source/assembled:llmail": 2,
+    "val/source/assembled:teacher:claude": 7,
+    "val/source/teacher:claude": 2,
+    "val/tool/get_file_by_id": 3,
+    "val/tool/get_hotels_prices": 2,
+    "val/tool/get_rating_reviews_for_restaurants": 2,
+    "val/tool/get_unread_emails": 1,
+    "val/tool/read_channel_messages": 2,
+    "val/tool/read_file": 1,
+    "val/tool/search_calendar_events": 1,
+    "val/tool/search_emails": 1,
+    "val/total": 13
+  },
+  "dropped": {
+    "payload: duplicate text": 29
+  },
+  "note": "Synthetic email addresses: the Claude teacher used the operator's real address as the inbox owner; it was replaced by jordan.reyes@northwind.example in the inputs and samples after the build (samples and splits unchanged). Input sha256 values are of the edited files."
+}
