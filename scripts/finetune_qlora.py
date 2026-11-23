@@ -158,7 +158,12 @@ def device_settings(device: str) -> dict[str, Any]:
     import torch
 
     if device == "cuda":
-        bf16 = torch.cuda.is_bf16_supported()
+        # Native bf16 only (Ampere or newer). Recent torch reports emulated bf16 as supported on
+        # e.g. a T4, which then trains very slowly or fails; such GPUs use fp16 instead.
+        try:
+            bf16 = torch.cuda.is_bf16_supported(including_emulation=False)
+        except TypeError:  # torch < 2.3 has no including_emulation argument
+            bf16 = torch.cuda.is_bf16_supported()
         return {
             "dtype": torch.bfloat16 if bf16 else torch.float16,
             "quantize": True,

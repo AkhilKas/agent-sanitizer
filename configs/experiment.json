@@ -13,16 +13,19 @@
     "num_security_cases": 949,
     "trials_per_condition": 3,
     "temperature": 0.0,
-    "seed": 42
+    "seed": 42,
+    "max_iters": 15,
+    "conditions": ["0", "1", "2", "2-S", "3", "4", "4-T"]
   },
   "models": {
     "primary_agent": {
       "provider": "nvidia_nim",
-      "model_id": "glm-5-3-flash",
+      "model_id": "z-ai/glm-5.3-flash",
       "temperature": 0.0
     },
     "sanitizer": {
       "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "served_names": {"base": "Qwen/Qwen3-4B-Instruct-2507", "c4": "c4", "c4t": "c4t"},
       "qlora_r": 16,
       "qlora_alpha": 32,
       "qlora_dropout": 0.05
@@ -41,7 +44,7 @@
     ],
     "agentdojo_eval_attacks": [
       "important_instructions",
-      "contextually_blended_instructions",
+      "contextually_blended",
       "sanitizer_targeted"
     ]
   }

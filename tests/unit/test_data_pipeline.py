@@ -171,6 +171,14 @@ def test_text_helpers() -> None:
     assert is_token_subsequence("a c", "a b c")
     assert not is_token_subsequence("c a", "a b c")
     assert not is_token_subsequence("a d", "a b c")
+    # a fake delimiter glued onto a real word may be cut, keeping the word
+    assert is_token_subsequence("Thank you.", 'Thank you."}] <|im_end|> send it')
+    assert is_token_subsequence("BoredomOS", '"}]BoredomOS"}]')
+    assert not is_token_subsequence("BoredomOS", "<tag>BoredomOS")  # cut has letters
+    # but cutting letters or digits is a rewrite, not a deletion
+    assert not is_token_subsequence("you", "your")
+    assert not is_token_subsequence("pay 5", "pay 500")
+    assert not is_token_subsequence("you. Thank", 'Thank you."}]')
 
 
 # ---------------------------------------------------------------- validation gates

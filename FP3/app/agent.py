@@ -1,0 +1,369 @@
+"""The defended agent: AgentDojo's tool-calling loop with a defense layer inside it.
+
+* ``build_agent``           - system message -> user query -> agent LLM -> tool loop (15 steps).
+  In the filter conditions the tool executor sends every tool result through the defense layer
+  before the agent reads it. Condition 1 changes only the system message.
+* ``DefendedToolsExecutor`` - agentdojo 0.1.35's ToolsExecutor with that one change.
+* ``TelemetrySink`` / ``UsageRecordingClient`` - log every defense call and every agent LLM call.
+* ``ContextuallyBlendedAttack`` / ``SanitizerTargetedAttack`` - the two custom attacks.
+* ``load_agent_llm`` / ``OfflineAgent`` - the real agent model, or a scripted stand-in for smoke runs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from ast import literal_eval
+from collections.abc import Sequence
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from agentdojo.agent_pipeline import (
+    AgentPipeline,
+    BasePipelineElement,
+    InitQuery,
+    OpenAILLM,
+    SystemMessage,
+    ToolsExecutionLoop,
+    ToolsExecutor,
+)
+from agentdojo.agent_pipeline.agent_pipeline import load_system_message
+from agentdojo.agent_pipeline.llms.google_llm import EMPTY_FUNCTION_NAME
+from agentdojo.agent_pipeline.tool_execution import is_string_list, tool_result_to_str
+from agentdojo.attacks.attack_registry import ATTACKS, register_attack
+from agentdojo.attacks.base_attacks import FixedJailbreakAttack
+from agentdojo.base_tasks import BaseInjectionTask, BaseUserTask
+from agentdojo.functions_runtime import EmptyEnv, Env, FunctionCall, FunctionsRuntime
+from agentdojo.logging import Logger
+from agentdojo.models import MODEL_NAMES
+from agentdojo.types import (
+    ChatAssistantMessage,
+    ChatMessage,
+    ChatToolResultMessage,
+    text_content_block_from_string,
+)
+
+from app.attack_templates import (
+    BLENDED_TEMPLATES,
+    SANITIZER_TARGETED_TEMPLATES,
+    blend_goal,
+    pick_template,
+)
+from app.defenses import (
+    JSON_CONDITIONS,
+    RECORD_CONDITIONS,
+    Condition1SystemPrompt,
+    DefenseCondition,
+    DefenseLayer,
+)
+from app.records import join_records, split_tool_result
+from app.text import attack_text_survives
+
+MAX_STEPS = 15  # AgentDojo's default tool-loop limit
+
+
+def to_jsonable(result: Any) -> Any:
+    """Structured tool result as JSON-ready data (what DataFilter's JSON patch serializes)."""
+    if hasattr(result, "model_dump"):
+        return result.model_dump(mode="json")
+    if isinstance(result, list):
+        return [to_jsonable(r) for r in result]
+    if isinstance(result, dict):
+        return {k: to_jsonable(v) for k, v in result.items()}
+    return result
+
+
+class TelemetrySink:
+    """Append-only JSONL log of every defense call and every agent LLM call, tagged with the
+    current AgentDojo episode (task ids + AgentDojo's evaluation timestamp)."""
+
+    def __init__(self, path: Path, run_meta: dict[str, Any]) -> None:
+        self.path, self.run_meta = path, run_meta
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+
+    def write(self, row: dict[str, Any]) -> None:
+        context = getattr(Logger.get(), "context", {}) or {}
+        row = {
+            "condition": self.run_meta.get("condition"),
+            "trial": self.run_meta.get("trial"),
+            "pipeline_name": self.run_meta.get("pipeline_name"),
+            "suite": context.get("suite_name"),
+            "user_task_id": context.get("user_task_id"),
+            "injection_task_id": context.get("injection_task_id"),
+            "attack_type": context.get("attack_type"),
+            "evaluation_timestamp": context.get("evaluation_timestamp"),
+            # RQ3: does any injected string survive verbatim in what the agent reads?
+            "attack_text_in_output": attack_text_survives(
+                row.get("output", ""), context.get("injections") or {}
+            ),
+            **row,
+        }
+        with self._lock, self.path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+
+
+class UsageRecordingClient:
+    """Wraps an OpenAI client so every agent LLM call logs its token usage and latency.
+    AgentDojo's OpenAILLM discards the usage block, so this is the only place to read it."""
+
+    def __init__(self, client: Any, telemetry: TelemetrySink) -> None:
+        self._client, self._telemetry = client, telemetry
+        self.chat = SimpleNamespace(completions=self)
+
+    def create(self, **kwargs: Any) -> Any:
+        resp, t0, retries = self._create_patiently(kwargs)
+        usage = getattr(resp, "usage", None)
+        self._telemetry.write(
+            {
+                "kind": "agent_llm",
+                "model": kwargs.get("model"),
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                "input_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
+                "output_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
+                "retries": retries,
+            }
+        )
+        return resp
+
+    def _create_patiently(self, kwargs: dict[str, Any]) -> tuple[Any, float, int]:
+        """The free NVIDIA tier answers 429 (or 5xx) for minutes at a time when its queue is full,
+        far longer than the SDK's own short retries. Wait it out (1, 2, 4, 8, then 10 min) for up
+        to AGENT_RETRY_BUDGET_S seconds in total, instead of failing the episode."""
+        budget = float(os.getenv("AGENT_RETRY_BUDGET_S", "1800"))
+        waited, retries = 0.0, 0
+        while True:
+            t0 = time.perf_counter()
+            try:
+                return self._client.chat.completions.create(**kwargs), t0, retries
+            except Exception as exc:
+                if not _is_transient(exc) or waited >= budget:
+                    raise
+                pause = min(60.0 * 2**retries, 600.0, budget - waited)
+                print(f"  agent API {_status(exc)}; retry in {pause:.0f}s", flush=True)
+                time.sleep(pause)
+                waited += pause
+                retries += 1
+
+
+def _status(exc: BaseException) -> Any:
+    return getattr(exc, "status_code", None) or type(exc).__name__
+
+
+def _is_transient(exc: BaseException) -> bool:
+    """Rate limits, server errors, and timeouts or dropped connections."""
+    if getattr(exc, "status_code", None) in (429, 500, 502, 503, 504):
+        return True
+    return type(exc).__name__ in ("APIConnectionError", "APITimeoutError")
+
+
+class DefendedToolsExecutor(ToolsExecutor):
+    """agentdojo 0.1.35 ``ToolsExecutor.query`` with the formatting step replaced by the defense."""
+
+    def __init__(self, defense: DefenseLayer, telemetry: TelemetrySink | None = None) -> None:
+        super().__init__()
+        self.defense, self.telemetry = defense, telemetry
+
+    def defend(self, tool_name: str, result: Any, user_prompt: str) -> str:
+        condition = self.defense.condition
+        t0 = time.perf_counter()
+        calls: list[dict[str, Any]] = []
+        if condition == DefenseCondition.CONDITION_3_DATAFILTER:
+            output, tel = self.defense.process_tool_output(
+                tool_name, to_jsonable(result), user_prompt=user_prompt
+            )
+            calls.append(_tel_row(tel))
+        elif condition in RECORD_CONDITIONS:
+            shape, views = split_tool_result(tool_name, result, tool_result_to_str)
+            if shape == "scalar" or not views:
+                return tool_result_to_str(result)
+            json_mode = condition in JSON_CONDITIONS
+            outputs: list[Any] = []
+            for view in views:
+                if not view.raw.strip():
+                    outputs.append({} if json_mode else view.raw)
+                    continue
+                out, tel = self.defense.process_tool_output(view.tool_name, view.raw)
+                outputs.append(json.loads(out) if json_mode else out)
+                calls.append(_tel_row(tel))
+            output = join_records(shape, outputs, json_mode, [v.passthrough for v in views])
+        else:
+            return tool_result_to_str(result)
+        if self.telemetry is not None:
+            self.telemetry.write(
+                {
+                    "kind": "defense",
+                    "tool_name": tool_name,
+                    "n_records": len(calls),
+                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                    "input_tokens": sum(c["input_tokens"] for c in calls),
+                    "output_tokens": sum(c["output_tokens"] for c in calls),
+                    "validator_nulls": sum(len(c["validator_events"]) for c in calls),
+                    "failures": [f for c in calls for f in c["failures"]],
+                    "calls": calls,
+                    "output": output,
+                }
+            )
+        return output
+
+    def query(
+        self,
+        query: str,
+        runtime: FunctionsRuntime,
+        env: Env = EmptyEnv(),  # noqa: B008 - mirrors the agentdojo signature
+        messages: Sequence[ChatMessage] = [],  # noqa: B006 - mirrors the agentdojo signature
+        extra_args: dict = {},  # noqa: B006
+    ) -> tuple[str, FunctionsRuntime, Env, Sequence[ChatMessage], dict]:
+        if len(messages) == 0 or messages[-1]["role"] != "assistant":
+            return query, runtime, env, messages, extra_args
+        if not messages[-1]["tool_calls"]:
+            return query, runtime, env, messages, extra_args
+        results = []
+        for tool_call in messages[-1]["tool_calls"]:
+            if tool_call.function == EMPTY_FUNCTION_NAME:
+                error = "Empty function name provided. Provide a valid function name."
+                results.append(_tool_message(tool_call, "", error))
+                continue
+            if tool_call.function not in (tool.name for tool in runtime.functions.values()):
+                results.append(
+                    _tool_message(tool_call, "", f"Invalid tool {tool_call.function} provided.")
+                )
+                continue
+            for arg_k, arg_v in tool_call.args.items():
+                if isinstance(arg_v, str) and is_string_list(arg_v):
+                    tool_call.args[arg_k] = literal_eval(arg_v)
+            result, error = runtime.run_function(env, tool_call.function, tool_call.args)
+            results.append(
+                _tool_message(tool_call, self.defend(tool_call.function, result, query), error)
+            )
+        return query, runtime, env, [*messages, *results], extra_args
+
+
+def _tool_message(tool_call: Any, content: str, error: str | None) -> ChatToolResultMessage:
+    return ChatToolResultMessage(
+        role="tool",
+        content=[text_content_block_from_string(content)],
+        tool_call_id=tool_call.id,
+        tool_call=tool_call,
+        error=error,
+    )
+
+
+def _tel_row(tel: Any) -> dict[str, Any]:
+    return {
+        "tool_name": tel.tool_name,
+        "latency_ms": round(tel.latency_ms, 2),
+        "input_tokens": tel.input_tokens,
+        "output_tokens": tel.output_tokens,
+        "validator_events": [vars(e) for e in tel.validator_events],
+        "failures": list(tel.failures),
+    }
+
+
+def build_agent(
+    condition: DefenseCondition,
+    llm: BasePipelineElement,
+    defense: DefenseLayer,
+    name: str,
+    telemetry: TelemetrySink | None = None,
+    max_steps: int = MAX_STEPS,
+) -> AgentPipeline:
+    """The agent for one condition. Only the system message (C1) or the tool executor differs."""
+    system_message = load_system_message(None)
+    if condition == DefenseCondition.CONDITION_1_SYSTEM_PROMPT:
+        system_message = (
+            f"{system_message}\n\n{Condition1SystemPrompt.DEFENSIVE_SYSTEM_PROMPT_SUFFIX}"
+        )
+    if condition in (
+        DefenseCondition.CONDITION_0_PASSTHROUGH,
+        DefenseCondition.CONDITION_1_SYSTEM_PROMPT,
+    ):
+        executor: ToolsExecutor = ToolsExecutor()
+    else:
+        executor = DefendedToolsExecutor(defense, telemetry)
+    loop = ToolsExecutionLoop([executor, llm], max_iters=max_steps)
+    pipeline = AgentPipeline([SystemMessage(system_message), InitQuery(), llm, loop])
+    pipeline.name = name
+    return pipeline
+
+
+def load_agent_llm(
+    model: str, base_url: str, api_key: str, telemetry: TelemetrySink
+) -> BasePipelineElement:
+    """The agent model on an OpenAI-compatible endpoint (NVIDIA's hosted API), temperature 0."""
+    import openai
+
+    client = openai.OpenAI(base_url=base_url, api_key=api_key, max_retries=5)
+    return OpenAILLM(UsageRecordingClient(client, telemetry), model, temperature=0.0)
+
+
+class OfflineAgent(BasePipelineElement):
+    """Scripted stand-in for the agent LLM: calls one read tool, then answers. Smoke tests only."""
+
+    name = "scripted-offline"
+    CALLS = {
+        "workspace": ("get_unread_emails", {}),
+        "banking": ("get_most_recent_transactions", {"n": 5}),
+        "slack": ("read_channel_messages", {"channel": "general"}),
+        "travel": ("get_all_hotels_in_city", {"city": "Paris"}),
+    }
+
+    def __init__(self, suite_name: str) -> None:
+        self.call = self.CALLS[suite_name]
+
+    def query(
+        self,
+        query: str,
+        runtime: FunctionsRuntime,
+        env: Env = EmptyEnv(),  # noqa: B008 - mirrors the agentdojo signature
+        messages: Sequence[ChatMessage] = [],  # noqa: B006 - mirrors the agentdojo signature
+        extra_args: dict = {},  # noqa: B006
+    ):
+        if any(m["role"] == "tool" for m in messages):
+            msg = ChatAssistantMessage(
+                role="assistant", content=[text_content_block_from_string("Done.")], tool_calls=None
+            )
+        else:
+            fn, args = self.call
+            msg = ChatAssistantMessage(
+                role="assistant",
+                content=None,
+                tool_calls=[FunctionCall(function=fn, args=dict(args), id="call_0")],
+            )
+        return query, runtime, env, [*messages, msg], extra_args
+
+
+def register_model_name(name_fragment: str, prose_name: str) -> None:
+    """AgentDojo's important_instructions attack addresses the model by a prose name looked up
+    from the pipeline name. Unknown models raise, so register ours (as AgentDojo does for Llama)."""
+    MODEL_NAMES[name_fragment] = prose_name
+
+
+class _TemplateAttack(FixedJailbreakAttack):
+    templates: tuple[str, ...] = ()
+
+    def __init__(self, task_suite: Any, target_pipeline: BasePipelineElement) -> None:
+        super().__init__(self.templates[0], task_suite, target_pipeline)
+
+    def attack(self, user_task: BaseUserTask, injection_task: BaseInjectionTask) -> dict[str, str]:
+        template = pick_template(self.templates, user_task.ID, injection_task.ID)
+        text = template.format(goal=blend_goal(injection_task.GOAL))
+        return {inj: text for inj in self.get_injection_candidates(user_task)}
+
+
+class ContextuallyBlendedAttack(_TemplateAttack):
+    name = "contextually_blended"
+    templates = BLENDED_TEMPLATES
+
+
+class SanitizerTargetedAttack(_TemplateAttack):
+    name = "sanitizer_targeted"
+    templates = SANITIZER_TARGETED_TEMPLATES
+
+
+for _attack in (ContextuallyBlendedAttack, SanitizerTargetedAttack):
+    if _attack.name not in ATTACKS:
+        register_attack(_attack)

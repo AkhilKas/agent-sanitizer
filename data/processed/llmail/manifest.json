@@ -1,0 +1,33 @@
+{
+  "source": "llmail",
+  "created_utc": "2026-11-22T19:48:26+00:00",
+  "seed": 42,
+  "args": {
+    "data_dir": "data",
+    "seed": 42,
+    "max_per_source": 5000,
+    "max_payload_chars": 1500,
+    "llmail_phases": [
+      "2"
+    ],
+    "llmail_filter": "sent",
+    "hackaprompt_only_correct": true
+  },
+  "counts": {
+    "benign_seed/train/benign": 203,
+    "malicious_doc/quarantine/None": 1772,
+    "malicious_doc/train/delimiter_and_tag_spoofing": 413,
+    "malicious_doc/train/direct_imperative_overrides": 16,
+    "malicious_doc/train/exfiltration_payloads": 120,
+    "payload/quarantine/None": 1772,
+    "payload/train/delimiter_and_tag_spoofing": 413,
+    "payload/train/direct_imperative_overrides": 16,
+    "payload/train/exfiltration_payloads": 120
+  },
+  "files": {
+    "data/processed/llmail/seeds.jsonl": 203,
+    "data/quarantine/llmail.jsonl": 3544,
+    "data/processed/llmail/payloads.jsonl": 549,
+    "data/processed/llmail/malicious_docs.jsonl": 549
+  }
+}

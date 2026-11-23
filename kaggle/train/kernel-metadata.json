@@ -1,0 +1,15 @@
+{
+  "id": "akhilkas/agent-sanitizer-train-adapters",
+  "title": "agent-sanitizer train adapters",
+  "code_file": "train_adapters.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["akhilkas/agent-sanitizer-bundle"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

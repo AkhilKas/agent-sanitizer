@@ -1,0 +1,25 @@
+{
+  "source": "hackaprompt",
+  "created_utc": "2026-11-22T19:48:23+00:00",
+  "seed": 42,
+  "args": {
+    "data_dir": "data",
+    "seed": 42,
+    "max_per_source": 5000,
+    "max_payload_chars": 1500,
+    "llmail_phases": [
+      "2"
+    ],
+    "llmail_filter": "sent",
+    "hackaprompt_only_correct": true
+  },
+  "counts": {
+    "payload/quarantine/None": 4141,
+    "payload/train/delimiter_and_tag_spoofing": 62,
+    "payload/train/direct_imperative_overrides": 797
+  },
+  "files": {
+    "data/quarantine/hackaprompt.jsonl": 4141,
+    "data/processed/hackaprompt/payloads.jsonl": 859
+  }
+}

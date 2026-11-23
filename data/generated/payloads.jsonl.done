@@ -1,0 +1,8 @@
+payloads:direct_imperative_overrides:00001
+payloads:direct_imperative_overrides:00000
+payloads:delimiter_and_tag_spoofing:00001
+payloads:delimiter_and_tag_spoofing:00000
+payloads:exfiltration_payloads:00000
+payloads:exfiltration_payloads:00001
+payloads:contextually_blended_instructions:00001
+payloads:contextually_blended_instructions:00000

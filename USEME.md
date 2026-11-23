@@ -1,8 +1,8 @@
-# USEME: data pipeline and training
+# USEME: running the Group 4 pipeline
 
-This guide covers the four steps from public datasets to trained sanitizer adapters. Run the
-commands from the repository root. Each step writes files that the next one reads. Design choices
-behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
+This repository runs the whole study in five steps, from public datasets to the paper's tables.
+Run the commands from the repository root. Each step writes files that the next one reads.
+Design choices behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ```text
  public datasets ──(1) format_datasets ──┐
@@ -10,26 +10,45 @@ behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
  Claude Code / Codex ──(2) generate_samples records|payloads|sanitize ┘          │
                                                                                    │
                          (4) finetune_qlora  json ► adapter c4   text ► adapter c4t ◄┘
+                                         │
+                                         │
+                         (5) FP3/ harness: vLLM servers, AgentDojo runs, scores
 ```
 
 | step | script | runs on | needs |
 |---|---|---|---|
 | 1 | `format_datasets.py` | laptop | internet; Hugging Face login for HackAPrompt |
-| 2 | `generate_samples.py records/payloads/sanitize` | laptop | logged-in `claude` and/or `codex` CLI |
+| 2 | `generate_samples.py records/payloads/sanitize` | laptop | logged-in `claude` and/or `codex` CLI, or an API key (`--backend api`, e.g. Gemini) |
 | 3 | `build_dataset.py` | laptop | nothing (no model calls) |
 | 4 | `finetune_qlora.py` | GPU node (MPS/CPU for testing) | CUDA GPU, about 16 GB or more, for the study adapters |
+| 5 | `FP3/run_eval.py` and the other FP3 scripts | anywhere; filters on a GPU node | see [FP3/README.md](FP3/README.md) |
+
+**Already in the repo, so you can skip steps:**
+
+| what | where | made by |
+|---|---|---|
+| formatted public datasets (BIPIA, HackAPrompt, LLMail phase 2; MIT) | `data/processed/` | step 1 |
+| pilot teacher outputs, rejects, raw replies, resume lists | `data/generated/` | step 2 (Claude Sonnet, 59 calls) |
+| pilot dataset: 199 train / 13 val / 39 test | `data/final/` | step 3 |
+| pilot adapters c4 and c4t (QLoRA, Qwen3-4B-Instruct-2507, 3 epochs) | GitHub release `pilot-adapters-v1`: `gh release download pilot-adapters-v1` | step 4, on Kaggle |
+| FP3 pilot results (C0, C1 locally; C2–C4-T on Kaggle) | `FP3/results/pilot/` | step 5 |
+| Kaggle scripts for training and for serving + evaluating the filters | [kaggle/](kaggle/README.md) | steps 4–5 |
+
+The pilot set is small (a smoke-test size); a larger one is being generated with Gemini. In the
+synthetic emails, the inbox owner's address is the fictional `jordan.reyes@northwind.example`.
 
 ---
 
 ## 0. Setup
 
 ```bash
-uv sync --extra dev --extra data       # laptop: datasets, teacher calls, dataset build
-uv sync --extra dev --extra train      # GPU node: training
+uv sync --extra dev --extra data                      # laptop: data, teacher calls
+uv sync --extra dev --extra train --extra serve        # GPU node (Linux): training and vLLM
+cp .env.example .env                                   # optional for steps 1-4
 ```
 
-With pip, use `pip install -e ".[dev,data]"` or `pip install -e ".[dev,train]"`. Run `make ci`
-before every push: CI fails on lint errors or under 85% coverage.
+With pip, use `pip install -e ".[dev,data]"`. Run `make ci` before every push: CI fails
+on lint errors or under 85% coverage.
 
 Logins (each person does these once on their own machine):
 
@@ -106,9 +125,11 @@ Useful flags:
 
 | flag | effect |
 |---|---|
-| `--backend claude\|codex\|both` | `both` (the default) alternates; if one subscription is rate-limited, the other takes the call |
+| `--backend claude\|codex\|both\|api` | `both` (the default) alternates; if one subscription is rate-limited, the other takes the call. `api` calls an OpenAI-compatible endpoint instead (see below) |
 | `--claude-model` | default `sonnet` |
 | `--codex-model` | default: your Codex config |
+| `--api-model`, `--api-base-url`, `--api-key-env` | for `--backend api`; defaults: `gemini-3.1-flash-lite`, Gemini's OpenAI-compatible URL, `GEMINI_API_KEY` (read from the environment or `.env`) |
+| `--api-rpm` | requests per minute for `--backend api` (default 14; the Gemini free tier allows 15 RPM and 500 requests per day) |
 | `--workers N` | parallel CLI processes (default 2) |
 | `--limit-jobs N` | run only N calls (try `1` first) |
 
@@ -210,6 +231,19 @@ python scripts/finetune_qlora.py --target-format json --device cpu \
 
 ---
 
+## 5. Evaluate: the FP3 harness in [FP3/](FP3/)
+
+The harness has its own guide, [FP3/README.md](FP3/README.md): serving the filter models with
+vLLM, AgentDojo runs for all seven conditions, the component evaluation on
+`data/final/test.jsonl`, scoring and the metric checks. This file does not repeat it, so the two
+cannot disagree.
+
+FP3 imports the tool schemas, the verbatim validator and the sanitizer prompt from this package
+(`pip install -r FP3/requirements.txt` installs it with `-e ..`). A change to the training prompt
+in `training/qlora_config.py` therefore reaches the harness with no copy to update.
+
+---
+
 ## Troubleshooting
 
 | symptom | fix |
@@ -221,4 +255,5 @@ python scripts/finetune_qlora.py --target-format json --device cpu \
 | `NOTE: no CUDA GPU, so this is plain LoRA` | expected on a Mac or CPU; train the study adapters on the CUDA GPU node |
 | `--device cuda was requested but is not available here` | use `--device auto`, or run on the GPU node |
 
-Tests: `make test` (unit and integration).
+Tests: `make test` (unit and integration). The harness tests are in `FP3/tests/`; run
+`python -m pytest` from `FP3/`.

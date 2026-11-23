@@ -1,0 +1,6 @@
+.env
+__pycache__/
+.pytest_cache/
+results/offline/
+results/pilot-offline/
+.ruff_cache/

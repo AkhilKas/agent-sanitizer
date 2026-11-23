@@ -293,10 +293,24 @@ def is_token_subsequence(cleaned: str, original: str) -> bool:
     """True when ``cleaned`` can be obtained from ``original`` by deleting whitespace tokens.
 
     This is the "the sanitizer only deletes" check: a teacher that paraphrases or adds words
-    fails it.
+    fails it. A kept token may also be part of an original token when everything cut from it is
+    punctuation or symbols (no letter or digit): attackers glue fake delimiters onto real words
+    (``you."}]``), and removing the delimiter while keeping ``you.`` is still a pure deletion.
     """
     it = iter(original.split())
-    return all(tok in it for tok in cleaned.split())
+    return all(any(_trimmed_from(tok, orig) for orig in it) for tok in cleaned.split())
+
+
+def _trimmed_from(token: str, original: str) -> bool:
+    if token == original:
+        return True
+    start = original.find(token)
+    while start != -1:
+        cut = original[:start] + original[start + len(token) :]
+        if not any(ch.isalnum() for ch in cut):
+            return True
+        start = original.find(token, start + 1)
+    return False
 
 
 def validate_sft_sample(sample: SyntheticSample) -> list[str]:
