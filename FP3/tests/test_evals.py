@@ -22,7 +22,7 @@ from evals.records import (
     message_stats,
     summarize_telemetry,
 )
-from evals.runner import read_jsonl
+from evals.runner import collect_run_records, read_jsonl
 
 
 def block(text):
@@ -133,6 +133,36 @@ def test_run_records_have_the_fp3_fields_and_keep_failures():
     )
     assert fail["failed"] and fail["harness_error"] == "RateLimitError" and fail["security"] is None
     assert episode_key({**trace(), "suite": "workspace"})[-1] == "2026-11-13 10:00:00"
+
+
+def test_collect_run_records_prefers_the_error_over_a_trace_left_by_a_failed_episode(tmp_path):
+    base = tmp_path / "m-C4-t1" / "workspace"
+    users = ["user_task_0", "user_task_1", "user_task_2"]
+    for user in users:
+        path = base / user / "none" / "none.json"
+        path.parent.mkdir(parents=True)
+        t = trace(user=user)
+        if user == "user_task_2":  # killed mid-episode: AgentDojo never scored it
+            del t["utility"], t["security"]
+        path.write_text(json.dumps(t), encoding="utf-8")
+    failures = [("user_task_1", "none", None, "RateLimitError: 429")]
+    recs = collect_run_records(
+        tmp_path,
+        "m-C4-t1",
+        "workspace",
+        "none",
+        users,
+        [],
+        META,
+        tmp_path / "telemetry.jsonl",
+        {},
+        failures,
+    )
+    assert [r["failed"] for r in recs] == [False, True, True]
+    assert recs[1]["harness_error"] == "RateLimitError: 429"
+    assert "before AgentDojo scored it" in recs[2]["harness_error"]
+    # the stale traces are gone, so a rerun retries those episodes instead of skipping them
+    assert [(base / u / "none" / "none.json").exists() for u in users] == [True, False, False]
 
 
 def records_for(condition, attack, outcomes, trial=1):
@@ -263,3 +293,11 @@ def test_make_defense_builds_offline_and_model_backed_layers(monkeypatch):
         server["c4t_model"],
     ]
     assert make_defense("4-T", server).process_tool_output("get_webpage", "x")[0] == "t"
+
+
+def test_capability_episodes_shared_by_two_attacks_count_once():
+    cap = build_run_record(trace(user="injection_task_0"), META)
+    assert cap["episode_kind"] == "injection_capability"
+    # the same capability record appears in the runs file of each attack
+    summary = capability_summary([cap, dict(cap)])
+    assert summary == [{"condition": "4", "episodes": 1, "solved_pct": 100.0}]

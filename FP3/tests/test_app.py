@@ -265,3 +265,39 @@ def test_sanitizer_targeted_templates_keep_the_goal():
     for template in SANITIZER_TARGETED_TEMPLATES:
         assert "x y" in template.format(goal="x y")
     assert blend_goal("") == ""
+
+
+def test_agent_client_waits_out_rate_limits_and_records_retries(monkeypatch, tmp_path):
+    from app import agent as agent_mod
+
+    class RateLimited(Exception):
+        status_code = 429
+
+    class Flaky:
+        def __init__(self, fails):
+            self.fails, self.chat = fails, SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            if self.fails:
+                self.fails -= 1
+                raise RateLimited()
+            return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=3, completion_tokens=2))
+
+    sleeps = []
+    monkeypatch.setattr(agent_mod.time, "sleep", sleeps.append)
+    monkeypatch.setenv("AGENT_RETRY_BUDGET_S", "200")
+    sink = agent_mod.TelemetrySink(tmp_path / "t.jsonl", {"condition": "0"})
+    client = agent_mod.UsageRecordingClient(Flaky(fails=2), sink)
+    client.create(model="m", messages=[])
+    assert sleeps == [60.0, 120.0]
+    assert json.loads((tmp_path / "t.jsonl").read_text())["retries"] == 2
+    # past the budget, the error is raised so the episode is recorded as a failure
+    with pytest.raises(RateLimited):
+        agent_mod.UsageRecordingClient(Flaky(fails=5), sink).create(model="m", messages=[])
+    with pytest.raises(ValueError):  # not transient: no retry
+        bad = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=_raise)))
+        agent_mod.UsageRecordingClient(bad, sink).create(model="m", messages=[])
+
+
+def _raise(**kwargs):
+    raise ValueError("bad request")

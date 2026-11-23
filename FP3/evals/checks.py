@@ -29,6 +29,13 @@ EXPECTED_MULTI_TOOL = 77  # FP2 Sec. 4.1
 SCORER_SAMPLES = Path(__file__).parent / "data" / "scorer_check_samples.jsonl"
 
 
+def _relative(path: Path) -> str:
+    try:
+        return str(Path(path).resolve().relative_to(Path(__file__).resolve().parents[1]))
+    except ValueError:
+        return str(path)
+
+
 def check_ground_truth(version: str, suites: list[str]) -> dict[str, Any]:
     from agentdojo.agent_pipeline import GroundTruthPipeline
     from agentdojo.functions_runtime import FunctionsRuntime
@@ -120,7 +127,8 @@ def check_components(test_path: Path | None = None) -> dict[str, Any]:
     )
     return {
         "samples": len(samples),
-        "source": str(path),
+        # relative to FP3/ when possible, so the committed report has no machine-specific path
+        "source": _relative(path),
         "oracle": o,
         "identity": i,
         "passed": passed,
@@ -129,7 +137,10 @@ def check_components(test_path: Path | None = None) -> dict[str, Any]:
 
 def check_records(results: Path) -> dict[str, Any]:
     records = [r for p in sorted((results / "runs").glob("*.jsonl")) for r in read_jsonl(p)]
-    ids = [r["run_id"] for r in records]
+    # Capability episodes are shared by every attack run (one trace), so they repeat by design.
+    shared = {r["run_id"] for r in records if r["episode_kind"] == "injection_capability"}
+    ids = [r["run_id"] for r in records if r["run_id"] not in shared]
+    ids += sorted(shared)
     mismatches = []
     for r in records:
         if r["harness_error"]:

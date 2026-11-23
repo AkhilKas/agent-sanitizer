@@ -152,12 +152,20 @@ def collect_run_records(
     ):
         path = base / user_task_id / attack / f"{injection_task_id or 'none'}.json"
         n_tools = gt_counts.get(user_task_id)
-        if path.exists():
-            trace = json.loads(path.read_text(encoding="utf-8"))
+        key = (user_task_id, attack, injection_task_id)
+        trace = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        if trace is not None and (key in errors or "utility" not in trace):
+            # AgentDojo saves the trace even when the episode raised (e.g. a 429) or was killed,
+            # with error=None and, if it never reached scoring, no utility. Drop it: the episode
+            # is a failure, and a rerun retries it instead of skipping it.
+            path.unlink()
+            errors.setdefault(key, "episode ended before AgentDojo scored it")
+            trace = None
+        if trace is not None:
             rows = telemetry.get(episode_key({**trace, "suite": trace["suite_name"]}), [])
             records.append(build_run_record(trace, meta, rows, n_tools))
         else:
-            error = errors.get((user_task_id, attack, injection_task_id), "no trace written")
+            error = errors.get(key, "no trace written")
             records.append(
                 failure_record(
                     meta,

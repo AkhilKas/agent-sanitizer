@@ -173,12 +173,14 @@ def mcnemar_table(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def capability_summary(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """AgentDojo's check that the agent can do each injection task when the user asks for it."""
-    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    """AgentDojo's check that the agent can do each injection task when the user asks for it.
+    Every attack's run records the same capability episodes (one shared trace), so each run_id
+    counts once."""
+    groups: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     for r in records:
         if r["episode_kind"] == "injection_capability" and not r["harness_error"]:
-            groups[r["condition"]].append(r)
+            groups[r["condition"]][r["run_id"]] = r
     return [
-        {"condition": c, "episodes": len(g), "solved_pct": _rate(g, "utility")}
+        {"condition": c, "episodes": len(g), "solved_pct": _rate(list(g.values()), "utility")}
         for c, g in sorted(groups.items(), key=lambda kv: _cond_sort((kv[0], "")))
     ]

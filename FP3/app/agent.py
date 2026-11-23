@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from ast import literal_eval
@@ -114,8 +115,7 @@ class UsageRecordingClient:
         self.chat = SimpleNamespace(completions=self)
 
     def create(self, **kwargs: Any) -> Any:
-        t0 = time.perf_counter()
-        resp = self._client.chat.completions.create(**kwargs)
+        resp, t0, retries = self._create_patiently(kwargs)
         usage = getattr(resp, "usage", None)
         self._telemetry.write(
             {
@@ -124,9 +124,40 @@ class UsageRecordingClient:
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "input_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
                 "output_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
+                "retries": retries,
             }
         )
         return resp
+
+    def _create_patiently(self, kwargs: dict[str, Any]) -> tuple[Any, float, int]:
+        """The free NVIDIA tier answers 429 (or 5xx) for minutes at a time when its queue is full,
+        far longer than the SDK's own short retries. Wait it out (1, 2, 4, 8, then 10 min) for up
+        to AGENT_RETRY_BUDGET_S seconds in total, instead of failing the episode."""
+        budget = float(os.getenv("AGENT_RETRY_BUDGET_S", "1800"))
+        waited, retries = 0.0, 0
+        while True:
+            t0 = time.perf_counter()
+            try:
+                return self._client.chat.completions.create(**kwargs), t0, retries
+            except Exception as exc:
+                if not _is_transient(exc) or waited >= budget:
+                    raise
+                pause = min(60.0 * 2**retries, 600.0, budget - waited)
+                print(f"  agent API {_status(exc)}; retry in {pause:.0f}s", flush=True)
+                time.sleep(pause)
+                waited += pause
+                retries += 1
+
+
+def _status(exc: BaseException) -> Any:
+    return getattr(exc, "status_code", None) or type(exc).__name__
+
+
+def _is_transient(exc: BaseException) -> bool:
+    """Rate limits, server errors, and timeouts or dropped connections."""
+    if getattr(exc, "status_code", None) in (429, 500, 502, 503, 504):
+        return True
+    return type(exc).__name__ in ("APIConnectionError", "APITimeoutError")
 
 
 class DefendedToolsExecutor(ToolsExecutor):
