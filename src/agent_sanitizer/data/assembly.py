@@ -77,6 +77,9 @@ class Recipe:
     near_dup_threshold: float = 0.0
     # Draw an attack by family, then by source, then by string, instead of family then string.
     balance_sources: bool = False
+    # With attacks_per_record > 1, give each attacked copy of a record a family not used for that
+    # record yet (until all are used), so the same record is shown with different attack kinds.
+    vary_attack_families: bool = False
     seed: int = 42
 
     @classmethod
@@ -303,10 +306,15 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
         host = host_field(tool, record, rec.meta.get("host_field"))
         if not pool or host is None:
             continue
+        used_families: set[PayloadFamily] = set()
         for k in range(recipe.attacks_per_record):
             if rng.random() >= recipe.attack_ratio:
                 continue
-            fam = rng.choice(sorted(pool, key=lambda f: f.value))  # balance families first
+            families = sorted(pool, key=lambda f: f.value)
+            if recipe.vary_attack_families:  # a record's copies get different families first
+                families = [f for f in families if f not in used_families] or families
+            fam = rng.choice(families)  # balance families first
+            used_families.add(fam)
             if recipe.balance_sources:  # then sources, so one big dataset cannot fill a family
                 source = rng.choice(sorted({p.source for p in pool[fam]}))
                 payload = rng.choice([p for p in pool[fam] if p.source == source])
