@@ -246,7 +246,10 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
             if fam == HELD_OUT_FAMILY or p.split == "test":
                 split = "test"
             else:
-                split = split_of(normalize_text(p.text), recipe.test_fraction, recipe.val_fraction)
+                # A payload may name a split key (e.g. its goal), so that every variant of one
+                # goal lands in the same split. Without one, the payload's own text decides.
+                key = str(p.meta.get("split_key") or normalize_text(p.text))
+                split = split_of(key, recipe.test_fraction, recipe.val_fraction)
             pools[split].setdefault(fam, []).append(p)
 
     # 2-3. records: filter, de-duplicate, split, clean + attacked samples

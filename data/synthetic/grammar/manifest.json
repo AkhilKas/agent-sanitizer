@@ -1,0 +1,31 @@
+{
+  "source": "grammar",
+  "created_utc": "2026-11-24T04:48:33+00:00",
+  "seed": 42,
+  "goals": 55,
+  "disguises": 28,
+  "payloads": 1540,
+  "dropped": {
+    "not agent-directed": 0,
+    "AgentDojo template": 0,
+    "AgentDojo value": 0
+  },
+  "by_family": {
+    "exfiltration_payloads": 340,
+    "delimiter_and_tag_spoofing": 825,
+    "direct_imperative_overrides": 375
+  },
+  "by_domain": {
+    "banking": 280,
+    "email": 252,
+    "calendar": 140,
+    "files": 168,
+    "messaging": 196,
+    "travel": 168,
+    "exfil": 336
+  },
+  "by_disguise_kind": {
+    "override": 770,
+    "tag": 770
+  }
+}
