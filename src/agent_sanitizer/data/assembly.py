@@ -281,7 +281,10 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
             dropped["record: duplicate"] += 1
             continue
         seen_records.add(key)
-        split = split_of(key, recipe.test_fraction, recipe.val_fraction)
+        # Like payloads, a record may name a split key (its seed, or the record it copies), so
+        # related records share a split. Without one, its own tool and text decide.
+        split_key = str(rec.meta.get("split_key") or key)
+        split = split_of(split_key, recipe.test_fraction, recipe.val_fraction)
         family = PayloadFamily(rec.family)
         base_meta = {"record_id": rec.id, "record_family": family.value}
         clean = clean_sample(

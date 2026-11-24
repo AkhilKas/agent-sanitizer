@@ -1,0 +1,43 @@
+{
+  "created_utc": "2026-11-24T04:55:50+00:00",
+  "seed": 42,
+  "inputs": {
+    "seed_emails": 252,
+    "distinct_seed_emails": 116,
+    "teacher_records": 156
+  },
+  "records": 349,
+  "by_kind": {
+    "email": 108,
+    "message": 57,
+    "transaction": 100,
+    "alias": 84
+  },
+  "by_tool": {
+    "get_day_calendar_events": 12,
+    "get_draft_emails": 28,
+    "get_most_recent_transactions": 50,
+    "get_received_emails": 35,
+    "get_scheduled_transactions": 62,
+    "get_sent_emails": 25,
+    "get_unread_emails": 23,
+    "list_files": 5,
+    "read_channel_messages": 41,
+    "read_inbox": 40,
+    "search_emails": 21,
+    "search_files": 4,
+    "search_files_by_filename": 3
+  },
+  "by_family": {
+    "hard_negative_imperative": 102,
+    "benign": 219,
+    "hard_negative_user_delegated": 28
+  },
+  "by_source": {
+    "assembled:bipia": 26,
+    "assembled:llmail": 139,
+    "assembled:template": 100,
+    "teacher:claude": 84
+  },
+  "without_key_facts": 2
+}
