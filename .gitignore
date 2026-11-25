@@ -52,3 +52,11 @@ CHANGED.md
 # The records built from them (data/public-records*/) are committed.
 data/processed/enron/seeds.jsonl
 data/processed/slack-chats/seeds.jsonl
+
+# AgentDojo traces (one JSON per episode) stay out of git: the harness needs them on disk to
+# resume runs and for check_eval.py, but scoring reads only runs/*.jsonl. Archive them as zips
+# (archives/, local) and, for published runs, in a release or dataset repo. The FP3 pilot
+# traces were committed before this rule and stay tracked. See docs/DECISIONS.md H16.
+FP3/results/*/traces/
+FP3/results/screen/*/traces/
+archives/
