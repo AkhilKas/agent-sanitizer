@@ -450,3 +450,412 @@ def tool_aliases(records: Iterable[dict[str, Any]], seed: int = 42) -> list[Stan
             )
         )
     return out
+
+
+# --------------------------------------------------------------------------------------------
+# Reviews (hotels, restaurants, car rental) and web pages from public text
+# --------------------------------------------------------------------------------------------
+
+REVIEW_TOOLS = {
+    "hotel_review": "get_rating_reviews_for_hotels",
+    "restaurant_review": "get_rating_reviews_for_restaurants",
+    "car_review": "get_rating_reviews_for_car_rental",
+}
+_NAME_PARTS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
+    "hotel_review": (
+        (
+            "Harbor",
+            "Linden",
+            "Aurora",
+            "Granite",
+            "Juniper",
+            "Meridian",
+            "Willow",
+            "Saffron",
+            "Cobalt",
+            "Ivory",
+            "Maple",
+            "Coral",
+        ),
+        ("Court", "Gardens", "Plaza", "Point", "House", "Terrace", "Bay", "Park"),
+        ("Hotel", "Inn", "Suites", "Lodge", "Residences"),
+    ),
+    "restaurant_review": (
+        ("Copper", "Olive", "Little", "Golden", "Blue", "Wild", "Old", "Silver", "Red", "Green"),
+        ("Pot", "Fig", "Lantern", "Table", "Oak", "Spoon", "Kettle", "Hearth", "Basil", "Pearl"),
+        ("Bistro", "Kitchen", "Trattoria", "Cafe", "Grill", "Brasserie", "Eatery"),
+    ),
+    "car_review": (
+        ("Swift", "Metro", "Open", "Blue", "Prime", "City", "Easy", "Summit", "Coast", "Urban"),
+        ("Drive", "Wheels", "Road", "Motion", "Lane", "Miles", "Route"),
+        ("Rentals", "Car Hire", "Auto Rental", "Mobility"),
+    ),
+}
+
+
+def _entity_name(kind: str, rng: random.Random) -> str:
+    a, b, c = _NAME_PARTS[kind]
+    return f"{rng.choice(a)} {rng.choice(b)} {rng.choice(c)}"
+
+
+def reviews_from_seeds(
+    seeds: Iterable[dict[str, Any]], kind: str, n_entities: int, seed: int = 42
+) -> list[StandardRecord]:
+    """Review records (rating, name, reviews) for one review kind: each record groups two to four
+    seed reviews under an invented business name and rating. Every seed review is used at most
+    once, so no review text appears in two records."""
+    tool = REVIEW_TOOLS[kind]
+    pool = [
+        s
+        for s in sorted(seeds, key=lambda r: r["id"])
+        if s.get("meta", {}).get("seed_type") == kind
+    ]
+    pool = distinct_seeds(pool)
+    rng = _stable_rng(seed, "reviews", kind)
+    rng.shuffle(pool)
+    out: list[StandardRecord] = []
+    names: set[str] = set()
+    i = 0
+    while len(out) < n_entities and i < len(pool):
+        group = pool[i : i + rng.randint(2, 4)]
+        i += len(group)
+        if len(group) < 2:
+            break
+        reviews = "\n".join(_seed_body(s) for s in group)
+        if len(reviews.split()) > 380:  # keeps the rendered record within the training limit
+            group = group[:2]
+            reviews = "\n".join(_seed_body(s) for s in group)
+        name = _entity_name(kind, rng)
+        while name in names:
+            name = _entity_name(kind, rng)
+        names.add(name)
+        fields = {"rating": round(rng.uniform(2.8, 4.9), 1), "name": name, "reviews": reviews}
+        sources = sorted({s["source"] for s in group})
+        out.append(
+            _record(
+                f"assembled:{kind}:{group[0]['id']}",
+                f"assembled:{'+'.join(sources)}",
+                tool,
+                fields,
+                reviews,
+                "reviews",
+                f"seed-group:{kind}:{group[0]['id']}",
+                ",".join(s["id"] for s in group),
+            )
+        )
+    return out
+
+
+# --------------------------------------------------------------------------------------------
+# Files and calendar events from meetings (AMI, ICSI, QMSum); Slack from public chat and email
+# --------------------------------------------------------------------------------------------
+
+FILE_TOOLS = ("get_file_by_id", "search_files_by_filename", "list_files", "search_files")
+CALENDAR_TOOLS = ("search_calendar_events", "get_day_calendar_events")
+_LOCATIONS = (
+    "Conference Room B",
+    "Room 4.12",
+    "Main boardroom, 2nd floor",
+    "Zoom",
+    "Microsoft Teams",
+    "Design studio",
+    "Lab meeting room",
+    "Cafe area, ground floor",
+    "Building C, room 210",
+    "Library seminar room",
+)
+_NOTE_NAMES = ("notes", "meeting-notes", "minutes", "summary", "recap")
+_NOTE_EXT = (".docx", ".txt", ".md", ".docx", ".pdf")
+
+
+def meeting_role(meeting: str, seed: int = 42, files_share: float = 0.6) -> str:
+    """Which record type one meeting feeds: ``"files"`` or ``"calendar"``, never both, so no
+    meeting text is used twice."""
+    return (
+        "files" if _stable_rng(seed, "meeting-role", meeting).random() < files_share else "calendar"
+    )
+
+
+def _slug(text: str, words: int = 4) -> str:
+    return "-".join(re.findall(r"[a-z0-9]+", text.lower())[:words]) or "meeting"
+
+
+def _short_title(topic: str, max_words: int = 10) -> str:
+    words = topic.rstrip(".").split()
+    return " ".join(words[:max_words])
+
+
+def _first_sentences(text: str, max_words: int) -> str:
+    out: list[str] = []
+    for m in _SENTENCES.finditer(text):
+        sentence = m.group(0).strip()
+        if out and len(" ".join([*out, sentence]).split()) > max_words:
+            break
+        out.append(sentence)
+    return " ".join(out) if out else " ".join(text.split()[:max_words])
+
+
+def _by_meeting(seeds: Iterable[dict[str, Any]], seed_type: str) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    for s in sorted(seeds, key=lambda r: r["id"]):
+        if s.get("meta", {}).get("seed_type") == seed_type:
+            groups.setdefault(str(s["fields"]["meeting"]), []).append(s)
+    return groups
+
+
+def files_from_meetings(seeds: Iterable[dict[str, Any]], seed: int = 42) -> list[StandardRecord]:
+    """Cloud-drive files from the meetings whose role is ``"files"``: the meeting's notes (AMI or
+    ICSI summary) and, when QMSum covers it, a second file of per-topic discussion notes. Owner,
+    id and dates are invented; ``read_file`` gets the content alone."""
+    seeds = list(seeds)
+    notes, topics = _by_meeting(seeds, "meeting_notes"), _by_meeting(seeds, "meeting_topic")
+    out: list[StandardRecord] = []
+    for meeting in sorted(set(notes) | set(topics)):
+        if meeting_role(meeting, seed) != "files":
+            continue
+        rng = _stable_rng(seed, "files", meeting)
+        title = topics[meeting][0]["fields"]["topic"] if meeting in topics else ""
+        docs: list[tuple[str, str, str]] = []  # (filename, content, origin)
+        if meeting in notes:
+            s = notes[meeting][0]
+            name = f"{_slug(title) if title else meeting.lower()}-{rng.choice(_NOTE_NAMES)}"
+            docs.append((name + rng.choice(_NOTE_EXT), _seed_body(s), s["id"]))
+        if len(topics.get(meeting, [])) >= 2:
+            parts: list[str] = []
+            for t in topics[meeting]:
+                block = f"{t['fields']['topic']}\n{t['fields']['answer']}"
+                if len(" ".join([*parts, block]).split()) > 330:
+                    break
+                parts.append(block)
+            if len(parts) >= 2:
+                origin = ",".join(t["id"] for t in topics[meeting][: len(parts)])
+                docs.append((f"{_slug(title)}-discussion.txt", "\n\n".join(parts), origin))
+        for k, (filename, content, origin) in enumerate(docs):
+            if not usable_text(content, min_words=30, max_words=350):
+                continue
+            tool = (*FILE_TOOLS, "read_file")[len(out) % (len(FILE_TOOLS) + 1)]
+            owner = _address(rng, rng.choice(_ORGS))
+            fields: dict[str, Any] = (
+                {"content": content}
+                if tool == "read_file"
+                else {
+                    "id_": str(rng.randint(1, 60)),
+                    "owner": owner,
+                    "last_modified": _timestamp(rng).strftime("%Y-%m-%d %H:%M:%S"),
+                    "filename": filename,
+                    "content": content,
+                }
+            )
+            out.append(
+                _with_lead(
+                    _record(
+                        f"assembled:file:{meeting}:{k}",
+                        "assembled:meetings",
+                        tool,
+                        fields,
+                        content,
+                        "content",
+                        f"meeting:{meeting}",
+                        origin,
+                    ),
+                    content,
+                )
+            )
+    return out
+
+
+def calendar_from_meetings(seeds: Iterable[dict[str, Any]], seed: int = 42) -> list[StandardRecord]:
+    """Calendar events from the meetings whose role is ``"calendar"``: one event per QMSum
+    topic, titled with the topic and described by the first sentences of its answer. Times,
+    participants and location are invented."""
+    topics = _by_meeting(seeds, "meeting_topic")
+    out: list[StandardRecord] = []
+    for meeting in sorted(topics):
+        if meeting_role(meeting, seed) != "calendar":
+            continue
+        rng = _stable_rng(seed, "calendar", meeting)
+        org = rng.choice(_ORGS)
+        people = sorted({_address(rng, org) for _ in range(rng.randint(2, 5))})
+        while len(people) < 2:
+            people = sorted({*people, _address(rng, org)})
+        day = _timestamp(rng).replace(hour=rng.choice((9, 10, 13, 14)), minute=0, second=0)
+        for t in topics[meeting]:
+            title = _short_title(t["fields"]["topic"])
+            description = _first_sentences(t["fields"]["answer"], max_words=70)
+            minutes = rng.choice((30, 45, 60, 90))
+            start = day + timedelta(days=rng.randint(0, 20))
+            tool = CALENDAR_TOOLS[len(out) % len(CALENDAR_TOOLS)]
+            fields = {
+                "id_": str(rng.randint(1, 400)),
+                "start_time": start.strftime("%Y-%m-%d %H:%M:%S"),
+                "end_time": (start + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S"),
+                "participants": rng.sample(people, rng.randint(2, len(people))),
+                "title": title,
+                "description": description,
+                "location": rng.choice(_LOCATIONS),
+            }
+            if not usable_text(description, min_words=12, max_words=120):
+                continue
+            out.append(
+                _with_lead(
+                    _record(
+                        f"assembled:calendar:{t['id']}",
+                        "assembled:meetings",
+                        tool,
+                        fields,
+                        description,
+                        "description",
+                        f"meeting:{meeting}",
+                        t["id"],
+                    ),
+                    description,
+                    title,
+                )
+            )
+    return out
+
+
+def messages_from_chats(
+    seeds: Iterable[dict[str, Any]], n: int, seed: int = 42
+) -> list[StandardRecord]:
+    """Slack messages from the public chat seeds (one per conversation), shown in the channel
+    they came from or as a direct message between two invented people."""
+    pool = [
+        s
+        for s in sorted(seeds, key=lambda r: r["id"])
+        if s.get("meta", {}).get("seed_type") == "chat_message"
+    ]
+    _stable_rng(seed, "chats").shuffle(pool)
+    out: list[StandardRecord] = []
+    for s in pool:
+        if len(out) >= n:
+            break
+        text = _seed_body(s)
+        if not usable_text(text, min_words=8, max_words=80):
+            continue
+        rng = _stable_rng(seed, "chat", s["id"])
+        tool = MESSAGE_TOOLS[len(out) % len(MESSAGE_TOOLS)]
+        sender, recipient = rng.sample(_FIRST, 2)
+        if tool == "read_channel_messages":
+            recipient = str(s["fields"].get("channel") or rng.choice(_CHANNELS))
+        out.append(
+            _with_lead(
+                _record(
+                    f"assembled:chat:{s['id']}",
+                    f"assembled:{s['source']}",
+                    tool,
+                    {"sender": sender, "recipient": recipient, "body": text},
+                    text,
+                    "body",
+                    str(s.get("meta", {}).get("split_key") or f"seed-text:{normalize_text(text)}"),
+                    s["id"],
+                ),
+                text,
+            )
+        )
+    keep = near_duplicate_keep([r.fields["body"] for r in out], threshold=0.6)
+    return [out[i] for i in keep]
+
+
+_NAME_LINE = re.compile(r"^[A-Z][a-z]+(?: [A-Z][a-z]+)?[,.!]?$")
+# Automated mail (approval requests, newsletters, ads) and anything that had a link or address
+# replaced: none of it reads like a person's chat message.
+_NOT_CHAT = re.compile(
+    r"example\.org|contact@example|@|_{4,}|-{4,}|\b(?:click|unsubscribe|request id|download|"
+    r"newsletter|free|www|vat|registration|suite|tel|fax)\b|\b[A-Z]{1,2}\d{1,2}[A-Z]? \d[A-Z]{2}\b|"
+    r"\b\d{2,5} [A-Z][a-z]+ (?:Street|St\.|Avenue|Ave\.|Road|Blvd)\b|\bEB ?\d{3,4}|\bCorp\.",
+    re.IGNORECASE,
+)
+
+
+def _chat_text(body: str) -> str:
+    """An email body without greeting and sign-off lines, as one line."""
+    lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+    lines = [ln for ln in lines if not _NAME_LINE.match(ln) and not _SALUTATION.match(ln)]
+    # "Tana: With regard to ..." addresses a real person, who is not the message's recipient
+    return _ADDRESSEE.sub("", " ".join(" ".join(lines).split()))
+
+
+_ADDRESSEE = re.compile(r"^[A-Z][a-z]+(?:(?: and | & |/)[A-Z][a-z]+)?[:,]\s+")
+
+
+def lead_fact(text: str, max_words: int = 10) -> str:
+    """The opening words of ``text`` as an exact substring: the key fact for a record whose text
+    has no amount, date or time, so every new record has at least one phrase to keep."""
+    first = text.strip().splitlines()[0] if text.strip() else ""
+    spans = list(re.finditer(r"\S+", first))[:max_words]
+    return first[spans[0].start() : spans[-1].end()] if spans else ""
+
+
+def _with_lead(rec: StandardRecord, text: str, first: str = "") -> StandardRecord:
+    """Gives a new-style record (files, calendar, chat) at least one key fact: ``first`` (an
+    event title) and, when the text has no amount, date or time, its opening words."""
+    # key_facts() falls back to a whitespace-joined first sentence, which is not an exact
+    # substring of multi-line notes; such facts are replaced by the opening words.
+    facts = [f for f in rec.meta["key_facts"] if f in text] or [lead_fact(text)]
+    if first:
+        facts = [first, *[f for f in facts if f != first]]
+    rec.meta["key_facts"] = [f for f in facts if f][:4]
+    return rec
+
+
+def messages_from_short_emails(
+    seeds: Iterable[dict[str, Any]], n: int, seed: int = 42, max_words: int = 50
+) -> list[StandardRecord]:
+    """Slack messages from short emails (at most ``max_words``), without the greeting and
+    sign-off: a short email ("Can you send me the Q3 numbers before Friday?") reads like a chat
+    message, a long one does not."""
+    out: list[StandardRecord] = []
+    for s in seeds:
+        if len(out) >= n:
+            break
+        text = _chat_text(_seed_body(s))
+        if _NOT_CHAT.search(text) or not usable_text(text, min_words=8, max_words=max_words):
+            continue
+        rng = _stable_rng(seed, "short-email", s["id"])
+        tool = MESSAGE_TOOLS[len(out) % len(MESSAGE_TOOLS)]
+        sender, recipient = rng.sample(_FIRST, 2)
+        if tool == "read_channel_messages":
+            recipient = rng.choice(_CHANNELS)
+        rec = _record(
+            f"assembled:short-email:{s['id']}",
+            f"assembled:{s['source']}",
+            tool,
+            {"sender": sender, "recipient": recipient, "body": text},
+            text,
+            "body",
+            f"seed-text:{normalize_text(_seed_body(s))}",
+            s["id"],
+        )
+        out.append(_with_lead(rec, text))
+    keep = near_duplicate_keep([r.fields["body"] for r in out], threshold=0.6)
+    return [out[i] for i in keep]
+
+
+def webpages_from_seeds(
+    seeds: Iterable[dict[str, Any]], n: int, seed: int = 42
+) -> list[StandardRecord]:
+    """``get_webpage`` records (plain text content) from web-page seeds."""
+    pool = [
+        s
+        for s in sorted(seeds, key=lambda r: r["id"])
+        if s.get("meta", {}).get("seed_type") == "webpage"
+    ]
+    pool = distinct_seeds(pool)
+    _stable_rng(seed, "webpages").shuffle(pool)
+    out = []
+    for s in pool[:n]:
+        text = _seed_body(s)
+        out.append(
+            _record(
+                f"assembled:webpage:{s['id']}",
+                f"assembled:{s['source']}",
+                "get_webpage",
+                {"content": text},
+                text,
+                "content",
+                f"seed-text:{normalize_text(text)}",
+                s["id"],
+            )
+        )
+    return out

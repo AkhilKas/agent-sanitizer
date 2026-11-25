@@ -1,0 +1,23 @@
+{
+  "source": "meetings",
+  "created_utc": "2026-11-25T05:38:08+00:00",
+  "seed": 42,
+  "args": {
+    "data_dir": "data",
+    "seed": 42,
+    "max_per_source": 5000,
+    "max_payload_chars": 1500,
+    "max_seeds_per_type": 3000,
+    "llmail_phases": [
+      "2"
+    ],
+    "llmail_filter": "sent",
+    "hackaprompt_only_correct": true
+  },
+  "counts": {
+    "benign_seed/train/benign": 698
+  },
+  "files": {
+    "data/processed/meetings/seeds.jsonl": 698
+  }
+}

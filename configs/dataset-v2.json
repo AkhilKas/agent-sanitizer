@@ -12,7 +12,9 @@
     "data/generated/**/sanitized*.jsonl"
   ],
   "extra_samples": [],
-  "exclude_sources": [],
+  "exclude_sources": [
+    "injecagent"
+  ],
   "test_fraction": 0.15,
   "val_fraction": 0.05,
   "attack_ratio": 0.6,

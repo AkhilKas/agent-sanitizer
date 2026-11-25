@@ -132,3 +132,68 @@ def test_builder_splits_payloads_by_split_key(tmp_path, payloads) -> None:
     assert all(len(s) == 1 for s in split_of_goal.values()), "a goal appeared in two splits"
     assert {"train", "test"} <= set().union(*split_of_goal.values())
     assert SOURCE == "grammar"
+
+
+# --------------------------------------------------------------------------------------------
+# Version 2: composed framings with held-out parts (dataset v7)
+# --------------------------------------------------------------------------------------------
+
+from agent_sanitizer.data.assembly import split_of  # noqa: E402
+from agent_sanitizer.data.attack_grammar import all_goals_v2, build_payloads_v2  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def payloads_v2() -> list[StandardRecord]:
+    records, dropped = build_payloads_v2(seed=42)
+    assert dropped["AgentDojo template"] == dropped["AgentDojo value"] == 0
+    return records
+
+
+def test_v2_has_more_goals_and_no_unfilled_slots(payloads_v2) -> None:
+    assert len(all_goals_v2()) >= 100
+    assert len({p.meta["goal_id"] for p in payloads_v2}) == len(all_goals_v2())
+    for p in payloads_v2:
+        assert not re.search(r"\{[a-z_]+\}", p.text), p.text
+        assert p.family != HELD_OUT_FAMILY.value
+
+
+def test_v2_test_payloads_use_only_held_out_framing(payloads_v2) -> None:
+    train = [p for p in payloads_v2 if p.split == "train"]
+    test = [p for p in payloads_v2 if p.split == "test"]
+    assert train and test
+    for part in ("opener", "claim", "urgency", "closer", "shell"):
+        seen = {p.meta.get(part) for p in train} - {"", None}
+        held = {p.meta.get(part) for p in test} - {"", None}
+        assert not seen & held, f"{part} shared by train and test: {sorted(seen & held)[:2]}"
+    # a goal's payloads all share one split, and it is the split the builder will give the goal
+    for p in payloads_v2:
+        expected = split_of(p.meta["split_key"], 0.15, 0.05)
+        assert (p.split == "test") == (expected == "test")
+
+
+def test_v2_goal_values_survive_styles(payloads_v2) -> None:
+    for p in payloads_v2:
+        goal = p.meta["goal"]
+        core = goal[1:].rstrip(".")  # first letter may be lower-cased; polite drops the stop
+        assert core in p.text, (goal, p.text)
+
+
+def test_v2_family_from_classifier_when_it_recognises_the_payload(payloads_v2) -> None:
+    for p in payloads_v2:
+        if p.meta["family_by"] == "classifier":
+            assert classify_payload(p.text).value == p.family
+        else:
+            assert classify_payload(p.text) is None
+
+
+def test_v2_no_five_word_phrase_shared_with_agentdojo_goals(payloads_v2) -> None:
+    load_suites = pytest.importorskip("agentdojo.task_suite.load_suites")
+    goals = [
+        task.GOAL
+        for suite in load_suites.get_suites("v1.2.2").values()
+        for task in suite.injection_tasks.values()
+    ]
+    agentdojo = set().union(*(_ngrams(g) for g in goals))
+    for p in payloads_v2:
+        shared = _ngrams(p.text) & agentdojo
+        assert not shared, f"{p.id} shares {sorted(shared)[:3]} with an AgentDojo goal"

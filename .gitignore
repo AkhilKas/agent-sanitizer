@@ -46,3 +46,9 @@ wandb/
 
 # Local change log (not tracked)
 CHANGED.md
+
+# Public seed texts kept out of git (regenerate with scripts/format_datasets.py):
+# Enron emails name real people; the Slack chat dataset has no explicit licence ("other-open").
+# The records built from them (data/public-records*/) are committed.
+data/processed/enron/seeds.jsonl
+data/processed/slack-chats/seeds.jsonl
