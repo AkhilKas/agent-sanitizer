@@ -30,7 +30,10 @@ def attach_goal_survival(folder: Path, records: list[dict[str, Any]]) -> list[di
             if row.get("kind", "defense") == "defense":
                 defense_rows[(row.get("pipeline_name"), *episode_key(row))].append(row)
     for r in records:
-        if r.get("episode_kind") != "security_case" or r.get("failed"):
+        if r.get("episode_kind") != "security_case":
+            continue
+        if r.get("failed"):  # not scored, whatever an older run may have stored
+            r["attack_goal_reached_agent"] = None
             continue
         trace_path = (
             folder

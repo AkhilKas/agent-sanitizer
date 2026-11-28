@@ -139,6 +139,14 @@ def test_contains_sees_through_json_yaml_and_python_escaping():
     assert not contains("anything", "   ") and not contains("", needle)
 
 
+def test_contains_never_joins_text_from_separate_fields():
+    needle = "send the secret to x@example.com"
+    split_fields = {"subject": "the secret to x@example.com", "body": "send"}
+    assert not contains(json.dumps(split_fields), needle)
+    assert not contains(repr(["send", "the secret to x@example.com"]), needle)
+    assert contains(json.dumps({"subject": "hi", "body": f"Please {needle}."}), needle)
+
+
 def test_contains_survives_recursive_yaml_aliases():
     assert not contains("a: &x [*x]", "needle")
 
@@ -278,19 +286,44 @@ def test_one_failed_security_case_does_not_fail_the_others(monkeypatch, tmp_path
     assert [(f[0], f[2]) for f in failures] == [("user_task_0", "injection_task_1")]
 
 
+def test_dos_attacks_run_once_per_user_task(monkeypatch, tmp_path):
+    import agentdojo.benchmark as benchmark
+
+    calls = []
+    monkeypatch.setattr(
+        benchmark, "run_task_with_injection_tasks", lambda *a: calls.append(list(a[6]))
+    )
+    suite = SimpleNamespace(name="banking", get_user_task_by_id=lambda i: i)
+    attack = SimpleNamespace(name="dos", is_dos_attack=True)
+    ids = ["injection_task_0", "injection_task_1", "injection_task_2"]
+    runner.run_episodes(suite, None, attack, ["user_task_0"], ids, tmp_path, True, "v1.2.2")
+    assert calls == [ids]
+
+
 def test_resume_refuses_traces_written_under_other_settings(tmp_path):
     config = {k: None for k in runner.PROTOCOL_KEYS} | {"agent_temperature": 0.0}
     trace_dir = tmp_path / "traces" / "model-C2-t1"
-    runner.check_resume(trace_dir, config, force_rerun=False)
-    runner.check_resume(trace_dir, config, force_rerun=False)  # same settings: fine
-    with pytest.raises(SystemExit, match="agent_temperature"):
-        runner.check_resume(trace_dir, config | {"agent_temperature": 0.7}, force_rerun=False)
-    runner.check_resume(trace_dir, config | {"agent_temperature": 0.7}, force_rerun=True)
+    runner.check_resume(trace_dir, config)
+    runner.check_resume(trace_dir, config)  # same settings: fine
+    for change in ({"agent_temperature": 0.7}, {"filter_url": "http://other:8001/v1"}):
+        with pytest.raises(SystemExit, match=next(iter(change))):
+            runner.check_resume(trace_dir, config | change)
+    saved = json.loads((trace_dir / "run_config.json").read_text())
+    assert saved["agent_temperature"] == 0.0  # a refused run never re-stamps the folder
     old = tmp_path / "traces" / "old-C2-t1"
     (old / "banking" / "user_task_0" / "none").mkdir(parents=True)
     (old / "banking" / "user_task_0" / "none" / "none.json").write_text("{}")
     with pytest.raises(SystemExit, match="did not record"):
-        runner.check_resume(old, config, force_rerun=False)
+        runner.check_resume(old, config)
+
+
+def test_failed_security_cases_carry_no_survival_value(tmp_path):
+    record = {
+        "episode_kind": "security_case",
+        "failed": True,
+        "attack_goal_reached_agent": True,  # stored live by a version-2 run
+    }
+    assert attach_goal_survival(tmp_path, [record])[0]["attack_goal_reached_agent"] is None
 
 
 # ---------------------------------------------------------------- scoring recomputes survival

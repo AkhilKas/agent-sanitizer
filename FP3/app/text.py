@@ -59,8 +59,9 @@ def needle_forms(needle: str) -> set[str]:
     return {f for f in (_norm(f) for f in forms) if f}
 
 
-def _flatten(obj: Any) -> str:
-    """Every key and scalar of a decoded structure, iteratively and safe for recursive YAML aliases."""
+def _scalars(obj: Any) -> list[str]:
+    """Every key and scalar of a decoded structure, each on its own (so a match never joins two
+    fields), iteratively and safe for recursive YAML aliases."""
     stack, parts, seen = [obj], [], set()
     while stack:
         item = stack.pop()
@@ -75,11 +76,11 @@ def _flatten(obj: Any) -> str:
                 stack.extend(item)
         elif item is not None:
             parts.append(str(item))
-    return " ".join(parts)
+    return parts
 
 
 def text_views(text: str) -> set[str]:
-    """The text itself plus every decoding of it that parses."""
+    """The text itself plus each string field of every decoding of it that parses."""
     views = {_norm(text)}
     for loader in (json.loads, yaml.safe_load, ast.literal_eval):
         try:
@@ -87,7 +88,7 @@ def text_views(text: str) -> set[str]:
         except Exception:  # noqa: BLE001 - any parse failure just means "not this format"
             continue
         if not isinstance(decoded, str) or decoded != text:
-            views.add(_norm(_flatten(decoded)))
+            views.update(_norm(s) for s in _scalars(decoded))
     return views
 
 

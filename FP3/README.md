@@ -102,7 +102,8 @@ Running the same command again resumes. The runner skips finished episodes and r
 episodes again. Each pipeline's trace folder keeps the settings that wrote it
 (`traces/<pipeline>/run_config.json`: agent model and temperature, filter model, harness
 protocol, and so on). Resuming under different settings stops with an error instead of mixing
-old and new episodes: use a new `--out` folder, or `--force-rerun`. `--pilot` runs one trial on the first 3 user tasks and the first injection task of each
+old and new episodes: use a new `--out` folder (also with `--force-rerun`). Serve a retrained
+adapter under a new name (for example `c4-v7`), so the check can tell it from the old one. `--pilot` runs one trial on the first 3 user tasks and the first injection task of each
 suite, so every condition gets the same 12 tasks.
 
 ## Conditions
@@ -130,4 +131,4 @@ filters. It shows the file formats. It is not experimental data. The pilot write
 | `ModuleNotFoundError: agent_sanitizer` | run `pip install -r requirements.txt` from this folder; it installs the parent package |
 | sanitizer calls fail with "model not found" | `SANITIZER_C4_MODEL` and `SANITIZER_C4T_MODEL` in `.env` must match the `--lora-modules` names |
 | many `sanitizer output rejected` rows in telemetry | the server does not enforce `response_format` (check the vLLM version), or `--max-model-len` is too small |
-| `... was written with other settings` or `... did not record its settings` | the results folder holds episodes from another configuration or an older harness; pass a new `--out`, or `--force-rerun` to redo them |
+| `... was written with other settings` or `... did not record its settings` | the results folder holds episodes from another configuration or an older harness; pass a new `--out` |

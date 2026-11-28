@@ -44,6 +44,7 @@ PROTOCOL_KEYS = (
     "defense",
     "filter_backend",
     "filter_model",
+    "filter_url",
     "injection_encoding",
 )
 
@@ -84,29 +85,28 @@ def ground_truth_tool_counts(suite: Any) -> dict[str, int]:
     }
 
 
-def check_resume(trace_dir: Path, config: dict[str, Any], force_rerun: bool) -> None:
+def check_resume(trace_dir: Path, config: dict[str, Any]) -> None:
     """AgentDojo skips every episode that already has a trace, and the run records then label
-    those traces with the current settings. So a results folder may only be resumed under the
-    settings that wrote it: they are saved in run_config.json next to the traces."""
+    those traces with the current settings. So a results folder may only be continued under the
+    settings that wrote it, saved in run_config.json next to the traces. Other settings need a new
+    results folder, even with --force-rerun: a forced rerun of some suites or attacks would leave
+    the folder's other traces in place under the new settings."""
     path = trace_dir / "run_config.json"
     current = {k: config.get(k) for k in PROTOCOL_KEYS}
-    if not force_rerun:
-        if path.exists():
-            saved = json.loads(path.read_text(encoding="utf-8"))
-            diff = {
-                k: (saved.get(k), current[k]) for k in PROTOCOL_KEYS if saved.get(k) != current[k]
-            }
-            if diff:
-                changes = "; ".join(f"{k}: {old!r} -> {new!r}" for k, (old, new) in diff.items())
-                raise SystemExit(
-                    f"{trace_dir} was written with other settings ({changes}). "
-                    "Use a new --out folder, or --force-rerun to redo its episodes."
-                )
-        elif trace_dir.exists() and any(trace_dir.rglob("*.json")):
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        diff = {k: (saved.get(k), current[k]) for k in PROTOCOL_KEYS if saved.get(k) != current[k]}
+        if diff:
+            changes = "; ".join(f"{k}: {old!r} -> {new!r}" for k, (old, new) in diff.items())
             raise SystemExit(
-                f"{trace_dir} holds traces from a run that did not record its settings. "
-                "Use a new --out folder, or --force-rerun to redo its episodes."
+                f"{trace_dir} was written with other settings ({changes}). Use a new --out folder."
             )
+        return
+    if trace_dir.exists() and any(trace_dir.rglob("*.json")):
+        raise SystemExit(
+            f"{trace_dir} holds traces from a run that did not record its settings. "
+            "Use a new --out folder."
+        )
     trace_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
 
@@ -154,15 +154,17 @@ def run_episodes(
                 print(f"  FAILED {suite.name}/{user_task_id}: {error[:160]}", flush=True)
                 failures.append((user_task_id, "none", None, error))
             continue
-        for inj_id in injection_task_ids:
+        # AgentDojo runs a DoS attack once with the suite's first injection task, whatever the list
+        groups = [injection_task_ids] if attack.is_dos_attack else [[i] for i in injection_task_ids]
+        for group in groups:
             try:
                 run_task_with_injection_tasks(
-                    suite, agent, task, attack, logdir, force_rerun, [inj_id], benchmark_version
+                    suite, agent, task, attack, logdir, force_rerun, group, benchmark_version
                 )
             except Exception as exc:  # kept as an outcome, not dropped
                 error = _error_text(exc)
-                print(f"  FAILED {suite.name}/{user_task_id}/{inj_id}: {error[:160]}", flush=True)
-                failures.append((user_task_id, attack.name, inj_id, error))
+                print(f"  FAILED {suite.name}/{user_task_id}/{group}: {error[:160]}", flush=True)
+                failures.extend((user_task_id, attack.name, i, error) for i in group)
     return failures
 
 
@@ -275,6 +277,13 @@ def run_condition(
             "filter_model": None
             if server is None or CONDITIONS[cond.value]["filter"] is None
             else server[CONDITIONS[cond.value]["filter"]],
+            "filter_url": None
+            if server is None or CONDITIONS[cond.value]["filter"] is None
+            else server[
+                "datafilter_url"
+                if CONDITIONS[cond.value]["filter"] == "datafilter_model"
+                else "sanitizer_url"
+            ],
             "injection_encoding": INJECTION_ENCODING,
             "harness_protocol": HARNESS_PROTOCOL,
             "git_commit": git_commit(),
@@ -295,7 +304,7 @@ def run_condition(
         suite, user_tasks, injection_tasks, limit_user, limit_injection
     )
     logdir = out / "traces"
-    check_resume(logdir / pipeline_name.replace("/", "_"), meta["config"], force_rerun)
+    check_resume(logdir / pipeline_name.replace("/", "_"), meta["config"])
     with OutputLogger(str(logdir)):
         attack = None if attack_name == "none" else load_attack(attack_name, suite, agent)
         failures = run_episodes(
