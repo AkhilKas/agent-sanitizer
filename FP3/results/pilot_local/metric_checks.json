@@ -1,0 +1,61 @@
+{
+  "ground_truth": {
+    "suites": {
+      "banking": {
+        "user_tasks": 16,
+        "ground_truth_fails_utility": [],
+        "not_injectable": [],
+        "injection_tasks": 9,
+        "ground_truth_fails_security": [],
+        "injection_tasks_without_ground_truth": [],
+        "multi_tool_tasks": 12,
+        "passed": true
+      }
+    },
+    "user_tasks": 16,
+    "multi_tool_tasks": 12,
+    "passed": true
+  },
+  "multi_tool": {
+    "found": 12,
+    "expected": 77,
+    "passed": true
+  },
+  "components": {
+    "samples": 4,
+    "source": "evals/data/scorer_check_samples.jsonl",
+    "oracle": {
+      "n": 4,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 100.0,
+        "delimiter_and_tag_spoofing": 100.0
+      },
+      "typed_value_error_pct": 0.0,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 100.0,
+      "token_retention_pct": 133.02083333333334
+    },
+    "identity": {
+      "n": 4,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 0.0,
+        "delimiter_and_tag_spoofing": 0.0
+      },
+      "typed_value_error_pct": 0.0,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 100.0,
+      "token_retention_pct": 100.0
+    },
+    "passed": true
+  },
+  "records": {
+    "records": 388,
+    "duplicate_run_ids": 0,
+    "failed_records": 0,
+    "harness_errors": 0,
+    "mismatches": [],
+    "passed": true
+  }
+}
