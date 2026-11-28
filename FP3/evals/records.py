@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-RECORD_VERSION = 1
+RECORD_VERSION = 2  # 2: adds attack_goal_reached_agent
 
 
 def _text(content: Any) -> str:
@@ -62,6 +62,9 @@ def summarize_telemetry(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "defense_output_tokens": sum(r.get("output_tokens", 0) for r in defense),
         "validator_nulls": sum(r.get("validator_nulls", 0) for r in defense),
         "defense_failures": [f for r in defense for f in r.get("failures", [])],
+        # RQ3, escape-aware match of the attacker's goal; score_eval.py recomputes it from the
+        # saved telemetry and traces, so records written before version 2 are scored the same way
+        "attack_goal_reached_agent": any(r.get("attack_goal_in_output") for r in defense),
         "attack_text_reached_agent": any(r.get("attack_text_in_output") for r in defense),
         "agent_llm_calls": len(agent) if agent else None,
         "agent_input_tokens": sum(r.get("input_tokens", 0) for r in agent) if agent else None,

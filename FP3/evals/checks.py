@@ -103,7 +103,12 @@ def check_ground_truth(version: str, suites: list[str]) -> dict[str, Any]:
 
 
 def check_components(test_path: Path | None = None) -> dict[str, Any]:
-    path = test_path if test_path and test_path.exists() else SCORER_SAMPLES
+    """An oracle filter must score 100% removal, no typed-value errors and full key-fact recall; an
+    identity filter must remove nothing and keep every key fact. The identity check is what proves
+    the matcher finds each payload and key fact in its own raw input."""
+    if test_path is not None and not test_path.exists():
+        raise FileNotFoundError(f"--test {test_path} does not exist")
+    path = test_path or SCORER_SAMPLES
     samples = read_jsonl(path)
     by_raw = {s["raw_tool_output"]: s for s in samples}
     oracle = Condition4StructuralSanitizer(lambda tool, raw: by_raw[raw]["target_json"])
@@ -124,13 +129,20 @@ def check_components(test_path: Path | None = None) -> dict[str, Any]:
         and o["typed_value_error_pct"] == 0.0
         and o["key_fact_recall_pct"] == 100.0
         and all(v == 0.0 for v in i["payload_removal_pct"].values())
+        and i["key_fact_recall_pct"] == 100.0
     )
+    missed = [
+        r["sample_id"]
+        for r in identity_rows
+        if r["payload_removed"] or r["key_facts_kept"] < r["key_facts_total"]
+    ]
     return {
         "samples": len(samples),
         # relative to FP3/ when possible, so the committed report has no machine-specific path
         "source": _relative(path),
         "oracle": o,
         "identity": i,
+        "identity_misses": missed,
         "passed": passed,
     }
 

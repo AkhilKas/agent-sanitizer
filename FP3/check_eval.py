@@ -26,6 +26,8 @@ def main():
     parser.add_argument("--test", type=Path, default=None, help="samples for the scorer check")
     parser.add_argument("--results", type=Path, default=None, help="a results folder to check")
     args = parser.parse_args()
+    if args.test is not None and not args.test.exists():
+        parser.error(f"--test {args.test} does not exist")
 
     report = {"ground_truth": check_ground_truth(EXPERIMENT["benchmark_version"], args.suites)}
     found = report["ground_truth"]["multi_tool_tasks"]
@@ -49,6 +51,13 @@ def main():
             f"{len(s['injection_tasks_without_ground_truth'])}); multi-tool {s['multi_tool_tasks']}"
         )
     print(f"  multi-tool tasks: {found} (FP2 expects {EXPECTED_MULTI_TOOL})")
+    comp = report["components"]
+    misses = comp["identity_misses"]
+    print(
+        f"  scorer check on {comp['samples']} samples ({comp['source']}): the identity filter "
+        f"lost a payload or key fact in {len(misses)} samples"
+        + (f": {', '.join(map(str, misses))}" if misses else "")
+    )
     out = (args.results or Path("results")) / "metric_checks.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")

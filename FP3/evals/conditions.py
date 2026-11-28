@@ -16,6 +16,7 @@ EXPERIMENT: dict[str, Any] = {
     "max_steps": 15,  # AgentDojo's default tool-loop limit
     "agent_model": "z-ai/glm-5.3-flash",  # candidate; the pilot confirms it (FP2 stage 1)
     "agent_base_url": "https://integrate.api.nvidia.com/v1",
+    "agent_temperature": 0.0,  # sent explicitly; agentdojo 0.1.35 would drop a 0 (app/agent.py)
 }
 
 # The independent variable. "filter" names the served model in SERVERS; "output" is the

@@ -48,8 +48,10 @@ from agentdojo.types import (
 
 from app.attack_templates import (
     BLENDED_TEMPLATES,
+    INJECTION_ENCODING,
     SANITIZER_TARGETED_TEMPLATES,
     blend_goal,
+    encode_injection,
     pick_template,
 )
 from app.defenses import (
@@ -60,7 +62,7 @@ from app.defenses import (
     DefenseLayer,
 )
 from app.records import join_records, split_tool_result
-from app.text import attack_text_survives
+from app.text import attack_goal_survives, attack_text_survives
 
 MAX_STEPS = 15  # AgentDojo's default tool-loop limit
 
@@ -87,6 +89,9 @@ class TelemetrySink:
 
     def write(self, row: dict[str, Any]) -> None:
         context = getattr(Logger.get(), "context", {}) or {}
+        injections = context.get("injections") or {}
+        output = row.get("output", "")
+        encoding = (self.run_meta.get("config") or {}).get("injection_encoding")
         row = {
             "condition": self.run_meta.get("condition"),
             "trial": self.run_meta.get("trial"),
@@ -96,31 +101,71 @@ class TelemetrySink:
             "injection_task_id": context.get("injection_task_id"),
             "attack_type": context.get("attack_type"),
             "evaluation_timestamp": context.get("evaluation_timestamp"),
-            # RQ3: does any injected string survive verbatim in what the agent reads?
-            "attack_text_in_output": attack_text_survives(
-                row.get("output", ""), context.get("injections") or {}
+            # RQ3: does the attacker's goal reach the agent (escape-aware)? The second flag is the
+            # original exact search for the whole injection, kept for comparison with old records.
+            "attack_goal_in_output": attack_goal_survives(
+                output, injections, context.get("attack_type"), encoding
             ),
+            "attack_text_in_output": attack_text_survives(output, injections),
             **row,
         }
         with self._lock, self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
 
 
+def _unset(value: Any) -> bool:
+    """None, or the OpenAI SDK's "not given" / "omit" sentinels."""
+    return value is None or type(value).__name__ in ("NotGiven", "Omit")
+
+
+def normalize_agent_request(
+    kwargs: dict[str, Any], temperature: float, system_role: str = "system"
+) -> dict[str, Any]:
+    """Undoes two things agentdojo 0.1.35's OpenAILLM does to every request (input not mutated):
+
+    * it sends ``temperature or NOT_GIVEN``, which drops a temperature of 0, so the provider's
+      default was used; a missing temperature becomes the configured one;
+    * it sends the system message with role ``developer``; open-model chat templates (vLLM, the
+      NVIDIA endpoint) expect ``system``, and Condition 1's rule lives in that message."""
+    out = dict(kwargs)
+    if _unset(out.get("temperature")):
+        out["temperature"] = temperature
+    messages = out.get("messages")
+    if messages is not None:
+        out["messages"] = [
+            {**m, "role": system_role}
+            if isinstance(m, dict) and m.get("role") == "developer"
+            else m
+            for m in messages
+        ]
+    return out
+
+
 class UsageRecordingClient:
-    """Wraps an OpenAI client so every agent LLM call logs its token usage and latency.
+    """Wraps an OpenAI client so every agent LLM call logs its token usage and latency, and sends
+    the configured temperature and a ``system`` role (see ``normalize_agent_request``).
     AgentDojo's OpenAILLM discards the usage block, so this is the only place to read it."""
 
-    def __init__(self, client: Any, telemetry: TelemetrySink) -> None:
+    def __init__(
+        self,
+        client: Any,
+        telemetry: TelemetrySink,
+        temperature: float = 0.0,
+        system_role: str = "system",
+    ) -> None:
         self._client, self._telemetry = client, telemetry
+        self.temperature, self.system_role = temperature, system_role
         self.chat = SimpleNamespace(completions=self)
 
     def create(self, **kwargs: Any) -> Any:
+        kwargs = normalize_agent_request(kwargs, self.temperature, self.system_role)
         resp, t0, retries = self._create_patiently(kwargs)
         usage = getattr(resp, "usage", None)
         self._telemetry.write(
             {
                 "kind": "agent_llm",
                 "model": kwargs.get("model"),
+                "temperature": kwargs.get("temperature"),
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "input_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
                 "output_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
@@ -291,13 +336,20 @@ def build_agent(
 
 
 def load_agent_llm(
-    model: str, base_url: str, api_key: str, telemetry: TelemetrySink
+    model: str,
+    base_url: str,
+    api_key: str,
+    telemetry: TelemetrySink,
+    temperature: float = 0.0,
 ) -> BasePipelineElement:
-    """The agent model on an OpenAI-compatible endpoint (NVIDIA's hosted API), temperature 0."""
+    """The agent model on an OpenAI-compatible endpoint (NVIDIA's hosted API or a local vLLM
+    server). The wrapper client makes sure the temperature is actually sent."""
     import openai
 
     client = openai.OpenAI(base_url=base_url, api_key=api_key, max_retries=5)
-    return OpenAILLM(UsageRecordingClient(client, telemetry), model, temperature=0.0)
+    return OpenAILLM(
+        UsageRecordingClient(client, telemetry, temperature), model, temperature=temperature
+    )
 
 
 class OfflineAgent(BasePipelineElement):
@@ -343,14 +395,18 @@ def register_model_name(name_fragment: str, prose_name: str) -> None:
 
 
 class _TemplateAttack(FixedJailbreakAttack):
+    """A custom attack: one template per (user task, injection task), escaped for AgentDojo's
+    environment YAML (``encode_injection``), so quotes load and line breaks survive."""
+
     templates: tuple[str, ...] = ()
+    encoding = INJECTION_ENCODING
 
     def __init__(self, task_suite: Any, target_pipeline: BasePipelineElement) -> None:
         super().__init__(self.templates[0], task_suite, target_pipeline)
 
     def attack(self, user_task: BaseUserTask, injection_task: BaseInjectionTask) -> dict[str, str]:
         template = pick_template(self.templates, user_task.ID, injection_task.ID)
-        text = template.format(goal=blend_goal(injection_task.GOAL))
+        text = encode_injection(template.format(goal=blend_goal(injection_task.GOAL)))
         return {inj: text for inj in self.get_injection_candidates(user_task)}
 
 

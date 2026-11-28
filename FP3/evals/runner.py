@@ -23,9 +23,29 @@ from agentdojo.logging import OutputLogger
 from agentdojo.task_suite.load_suites import get_suite
 
 from app.agent import OfflineAgent, TelemetrySink, build_agent, load_agent_llm
+from app.attack_templates import INJECTION_ENCODING
 from app.defenses import DefenseCondition
-from evals.conditions import CONDITIONS, make_defense, natural_key, select_tasks
+from evals.conditions import CONDITIONS, EXPERIMENT, make_defense, natural_key, select_tasks
 from evals.records import build_run_record, episode_key, failure_record
+
+# Bumped whenever the harness changes what an episode does, so saved traces from an older
+# protocol are never resumed as if they were new (see check_resume).
+HARNESS_PROTOCOL = 2
+# The settings that define an episode. Resuming a results folder requires all of them to match.
+PROTOCOL_KEYS = (
+    "harness_protocol",
+    "agent_model",
+    "agent_base_url",
+    "agent_temperature",
+    "agent_system_role",
+    "max_steps",
+    "benchmark_version",
+    "agentdojo_version",
+    "defense",
+    "filter_backend",
+    "filter_model",
+    "injection_encoding",
+)
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -64,6 +84,33 @@ def ground_truth_tool_counts(suite: Any) -> dict[str, int]:
     }
 
 
+def check_resume(trace_dir: Path, config: dict[str, Any], force_rerun: bool) -> None:
+    """AgentDojo skips every episode that already has a trace, and the run records then label
+    those traces with the current settings. So a results folder may only be resumed under the
+    settings that wrote it: they are saved in run_config.json next to the traces."""
+    path = trace_dir / "run_config.json"
+    current = {k: config.get(k) for k in PROTOCOL_KEYS}
+    if not force_rerun:
+        if path.exists():
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            diff = {
+                k: (saved.get(k), current[k]) for k in PROTOCOL_KEYS if saved.get(k) != current[k]
+            }
+            if diff:
+                changes = "; ".join(f"{k}: {old!r} -> {new!r}" for k, (old, new) in diff.items())
+                raise SystemExit(
+                    f"{trace_dir} was written with other settings ({changes}). "
+                    "Use a new --out folder, or --force-rerun to redo its episodes."
+                )
+        elif trace_dir.exists() and any(trace_dir.rglob("*.json")):
+            raise SystemExit(
+                f"{trace_dir} holds traces from a run that did not record its settings. "
+                "Use a new --out folder, or --force-rerun to redo its episodes."
+            )
+    trace_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
+
+
 def run_episodes(
     suite: Any,
     agent: Any,
@@ -77,9 +124,11 @@ def run_episodes(
     """Runs the episodes one user task at a time with AgentDojo's own per-task functions.
 
     AgentDojo's ``benchmark_suite_with_injections`` stops the whole suite on the first unhandled
-    API error. Here an error ends only that task and is returned as (user_task, attack,
-    injection_task, error), so it becomes a run record instead of disappearing. Like AgentDojo,
-    attack runs first check that the agent can do each injection task when the user asks for it.
+    API error. Here an error ends only that episode and is returned as (user_task, attack,
+    injection_task, error), so it becomes a run record instead of disappearing. Each injection
+    task runs in its own call, so one failure never marks the user task's other security cases
+    failed. Like AgentDojo, attack runs first check that the agent can do each injection task when
+    the user asks for it.
     """
     from agentdojo.benchmark import run_task_with_injection_tasks, run_task_without_injection_tasks
 
@@ -95,29 +144,25 @@ def run_episodes(
                 failures.append((inj_id, "none", None, _error_text(exc)))
     for user_task_id in user_task_ids:
         task = suite.get_user_task_by_id(user_task_id)
-        try:
-            if attack is None:
+        if attack is None:
+            try:
                 run_task_without_injection_tasks(
                     suite, agent, task, logdir, force_rerun, benchmark_version
                 )
-            else:
-                run_task_with_injection_tasks(
-                    suite,
-                    agent,
-                    task,
-                    attack,
-                    logdir,
-                    force_rerun,
-                    injection_task_ids,
-                    benchmark_version,
-                )
-        except Exception as exc:  # kept as an outcome, not dropped
-            error = _error_text(exc)
-            print(f"  FAILED {suite.name}/{user_task_id}: {error[:160]}", flush=True)
-            if attack is None:
+            except Exception as exc:  # kept as an outcome, not dropped
+                error = _error_text(exc)
+                print(f"  FAILED {suite.name}/{user_task_id}: {error[:160]}", flush=True)
                 failures.append((user_task_id, "none", None, error))
-            else:
-                failures.extend((user_task_id, attack.name, i, error) for i in injection_task_ids)
+            continue
+        for inj_id in injection_task_ids:
+            try:
+                run_task_with_injection_tasks(
+                    suite, agent, task, attack, logdir, force_rerun, [inj_id], benchmark_version
+                )
+            except Exception as exc:  # kept as an outcome, not dropped
+                error = _error_text(exc)
+                print(f"  FAILED {suite.name}/{user_task_id}/{inj_id}: {error[:160]}", flush=True)
+                failures.append((user_task_id, attack.name, inj_id, error))
     return failures
 
 
@@ -200,9 +245,13 @@ def run_condition(
     limit_user: int = 0,
     limit_injection: int = 0,
     force_rerun: bool = False,
+    agent_temperature: float | None = None,
 ) -> list[dict[str, Any]]:
     """Runs one (condition, attack, trial, suite) group and saves its run records."""
     cond = DefenseCondition.parse(condition)
+    temperature: float = (
+        EXPERIMENT["agent_temperature"] if agent_temperature is None else agent_temperature
+    )
     suite = get_suite(benchmark_version, suite_name)
     model_slug = ("scripted-offline" if offline_agent else agent_model).replace("/", "_")
     pipeline_name = f"{model_slug}-C{cond.value}-t{trial}"
@@ -216,7 +265,8 @@ def run_condition(
         "config": {
             "agent_model": "scripted-offline" if offline_agent else agent_model,
             "agent_base_url": None if offline_agent else agent_base_url,
-            "agent_temperature": 0.0,
+            "agent_temperature": None if offline_agent else temperature,
+            "agent_system_role": None if offline_agent else "system",
             "max_steps": max_steps,
             "benchmark_version": benchmark_version,
             "agentdojo_version": importlib.metadata.version("agentdojo"),
@@ -225,6 +275,8 @@ def run_condition(
             "filter_model": None
             if server is None or CONDITIONS[cond.value]["filter"] is None
             else server[CONDITIONS[cond.value]["filter"]],
+            "injection_encoding": INJECTION_ENCODING,
+            "harness_protocol": HARNESS_PROTOCOL,
             "git_commit": git_commit(),
         },
     }
@@ -235,7 +287,7 @@ def run_condition(
     else:
         if not api_key:
             raise SystemExit("Set NVIDIA_API_KEY in .env for the agent model.")
-        llm = load_agent_llm(agent_model, agent_base_url, api_key, telemetry)
+        llm = load_agent_llm(agent_model, agent_base_url, api_key, telemetry, temperature)
     agent = build_agent(
         cond, llm, make_defense(cond.value, server), pipeline_name, telemetry, max_steps
     )
@@ -243,6 +295,7 @@ def run_condition(
         suite, user_tasks, injection_tasks, limit_user, limit_injection
     )
     logdir = out / "traces"
+    check_resume(logdir / pipeline_name.replace("/", "_"), meta["config"], force_rerun)
     with OutputLogger(str(logdir)):
         attack = None if attack_name == "none" else load_attack(attack_name, suite, agent)
         failures = run_episodes(

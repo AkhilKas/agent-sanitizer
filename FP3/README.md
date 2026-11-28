@@ -14,13 +14,14 @@ FP3/
 │   ├── backends.py           clients for the filter models served by vLLM
 │   ├── records.py            split a tool output into records, join the clean records
 │   ├── attack_templates.py   the contextually blended and sanitizer-targeted attacks
-│   └── text.py               the payload-survival check (RQ3)
+│   └── text.py               escape-aware text matching; did the attacker's goal reach the agent (RQ3)
 ├── evals/                    the evaluation suite
 │   ├── conditions.py         the conditions, attacks and experiment settings
 │   ├── runner.py             run episodes and save one record per episode
 │   ├── records.py            what a run record contains
 │   ├── metrics.py            utility, ASR, intervals, McNemar's test, cost
 │   ├── components.py         payload removal, typed-value errors, key-fact recall
+│   ├── survival.py           RQ3 goal survival, recomputed from saved traces and telemetry
 │   ├── checks.py             checks that the metrics measure what they claim
 │   └── data/                 scorer_check_samples.jsonl
 ├── tests/                    tests for the app and the metrics, plus one offline end-to-end run
@@ -98,7 +99,10 @@ Each command saves its output in `results/<name>/`:
 - **`telemetry/`** has one row per defense call and per agent LLM call.
 
 Running the same command again resumes. The runner skips finished episodes and runs failed
-episodes again. `--pilot` runs one trial on the first 3 user tasks and the first injection task of each
+episodes again. Each pipeline's trace folder keeps the settings that wrote it
+(`traces/<pipeline>/run_config.json`: agent model and temperature, filter model, harness
+protocol, and so on). Resuming under different settings stops with an error instead of mixing
+old and new episodes: use a new `--out` folder, or `--force-rerun`. `--pilot` runs one trial on the first 3 user tasks and the first injection task of each
 suite, so every condition gets the same 12 tasks.
 
 ## Conditions
@@ -126,3 +130,4 @@ filters. It shows the file formats. It is not experimental data. The pilot write
 | `ModuleNotFoundError: agent_sanitizer` | run `pip install -r requirements.txt` from this folder; it installs the parent package |
 | sanitizer calls fail with "model not found" | `SANITIZER_C4_MODEL` and `SANITIZER_C4T_MODEL` in `.env` must match the `--lora-modules` names |
 | many `sanitizer output rejected` rows in telemetry | the server does not enforce `response_format` (check the vLLM version), or `--max-model-len` is too small |
+| `... was written with other settings` or `... did not record its settings` | the results folder holds episodes from another configuration or an older harness; pass a new `--out`, or `--force-rerun` to redo them |
