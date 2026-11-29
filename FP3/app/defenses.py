@@ -264,6 +264,8 @@ class TextFilterDefense(DefenseLayer):
             out = _unpack(self._backend_fn(tool_name, raw_str))
             cleaned = str(out.value)
         except Exception as exc:  # fail closed: the agent gets nothing rather than raw text
+            if is_transient_error(exc):
+                raise  # no answer at all: the episode fails and a rerun retries it (H4)
             out, cleaned = BackendOutput(""), ""
             failures.append(f"backend error: {exc!r}"[:300])
         return cleaned, DefenseTelemetry(
@@ -291,6 +293,16 @@ class BackendResponseError(ValueError):
     def __init__(self, message: str, input_tokens: int = 0, output_tokens: int = 0) -> None:
         super().__init__(message)
         self.input_tokens, self.output_tokens = input_tokens, output_tokens
+
+
+def is_transient_error(exc: BaseException) -> bool:
+    """The server gave no answer this time (a rate limit, a server error, a timeout or a dropped
+    connection), so a later call may succeed. The agent waits these out. The filter conditions
+    re-raise them, because an empty output in place of the server's answer would score the
+    episode as if the defense had removed everything (H4)."""
+    if getattr(exc, "status_code", None) in (429, 500, 502, 503, 504):
+        return True
+    return type(exc).__name__ in ("APIConnectionError", "APITimeoutError")
 
 
 class Condition4StructuralSanitizer(DefenseLayer):
@@ -322,6 +334,8 @@ class Condition4StructuralSanitizer(DefenseLayer):
                 )
             payload = spec.model_cls.validate_dict(out.value).to_dict()
         except Exception as exc:  # fail closed (H4): an empty record, logged as a failure
+            if is_transient_error(exc):
+                raise  # no answer at all: the episode fails and a rerun retries it (H4)
             # keep the call's real token usage when the backend reported it
             out = BackendOutput(
                 {},

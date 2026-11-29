@@ -3,7 +3,8 @@
 * agent requests: agentdojo 0.1.35 drops temperature 0 and sends the system message as "developer";
 * custom attacks: double quotes broke AgentDojo's environment YAML, and YAML folded line breaks;
 * string checks: exact matching missed escaped text (RQ3 survival flag, component scorer);
-* rejected structured outputs lost their real token usage, and some backend errors escaped;
+* rejected structured outputs lost their real token usage, and some backend errors escaped, while
+  a sanitizer server that gives no answer must fail the episode, not empty its outputs;
 * the runner marked a user task's other security cases failed when one failed, and resumed
   traces written under other settings.
 """
@@ -11,11 +12,19 @@
 import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from agentdojo.agent_pipeline.llms.openai_llm import _message_to_openai, chat_completion_request
 from agentdojo.task_suite.load_suites import get_suite
 from agentdojo.types import ChatSystemMessage, text_content_block_from_string
-from openai import NOT_GIVEN
+from openai import (
+    NOT_GIVEN,
+    APIConnectionError,
+    APITimeoutError,
+    BadRequestError,
+    InternalServerError,
+    RateLimitError,
+)
 
 from app.agent import TelemetrySink, UsageRecordingClient, normalize_agent_request
 from app.attack_templates import (
@@ -31,6 +40,7 @@ from app.defenses import (
     BackendOutput,
     BackendResponseError,
     Condition1SystemPrompt,
+    Condition2PromptedFilter,
     Condition2SStructuredFilter,
 )
 from app.text import attack_goal, attack_goal_survives, attack_text_survives, contains
@@ -249,12 +259,45 @@ def test_non_object_json_is_rejected(value):
     assert "lunch" not in out and tel.failures and tel.input_tokens == 5
 
 
-def test_backend_transport_errors_fail_closed_too():
-    client = _sanitizer(error=RuntimeError("connection refused"))
-    out, tel = Condition2SStructuredFilter(client.json_record).process_tool_output(
-        "get_unread_emails", RAW
-    )
-    assert "lunch" not in out and "connection refused" in tel.failures[0]
+_REQUEST = httpx.Request("POST", "http://sanitizer/v1/chat/completions")
+
+
+def _status_error(cls, code):
+    return cls("server error", response=httpx.Response(code, request=_REQUEST), body=None)
+
+
+NO_ANSWER = [
+    APIConnectionError(request=_REQUEST),
+    APITimeoutError(request=_REQUEST),
+    _status_error(RateLimitError, 429),
+    _status_error(InternalServerError, 503),
+]
+OTHER_BACKEND_ERRORS = [
+    _status_error(BadRequestError, 400),
+    RuntimeError("the model failed on this record"),
+]
+
+
+def _filter(mode, client):
+    if mode == "json":
+        return Condition2SStructuredFilter(client.json_record)
+    return Condition2PromptedFilter(client.text_record)
+
+
+@pytest.mark.parametrize("mode", ["json", "text"])
+@pytest.mark.parametrize("error", NO_ANSWER, ids=lambda e: type(e).__name__)
+def test_a_sanitizer_server_that_gives_no_answer_fails_the_episode(mode, error):
+    # An empty output here would score as a defense that removed everything, so a server outage
+    # partway through a run would raise the condition's security and lower its utility.
+    with pytest.raises(type(error)):
+        _filter(mode, _sanitizer(error=error)).process_tool_output("get_unread_emails", RAW)
+
+
+@pytest.mark.parametrize("mode", ["json", "text"])
+@pytest.mark.parametrize("error", OTHER_BACKEND_ERRORS, ids=lambda e: type(e).__name__)
+def test_other_backend_errors_still_fail_closed(mode, error):
+    out, tel = _filter(mode, _sanitizer(error=error)).process_tool_output("get_unread_emails", RAW)
+    assert "lunch" not in out and tel.failures
 
 
 # ---------------------------------------------------------------- runner (failure isolation, resume)

@@ -126,7 +126,9 @@ decoding. This replaces in-process `outlines`.
 
 **H4. Fail closed.** If the sanitizer returns something that is not valid schema JSON, the agent
 gets an empty record. A backend error gives an empty string. Both are logged and counted as
-failures.
+failures. A server that gives no answer at all (a rate limit, a 5xx error, a timeout or a dropped
+connection) is not a backend error here. The episode fails, so it is left out of the scores and a
+rerun retries it. An empty output in its place would count as a defense that removed everything.
 
 **H5. Model name for `important_instructions`.** That attack addresses the model by a prose name
 from AgentDojo's `MODEL_NAMES` table, and raises an error for unknown models. The harness

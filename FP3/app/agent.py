@@ -60,6 +60,7 @@ from app.defenses import (
     Condition1SystemPrompt,
     DefenseCondition,
     DefenseLayer,
+    is_transient_error,
 )
 from app.records import join_records, split_tool_result
 from app.text import attack_goal_survives, attack_text_survives
@@ -185,7 +186,7 @@ class UsageRecordingClient:
             try:
                 return self._client.chat.completions.create(**kwargs), t0, retries
             except Exception as exc:
-                if not _is_transient(exc) or waited >= budget:
+                if not is_transient_error(exc) or waited >= budget:
                     raise
                 pause = min(60.0 * 2**retries, 600.0, budget - waited)
                 print(f"  agent API {_status(exc)}; retry in {pause:.0f}s", flush=True)
@@ -196,13 +197,6 @@ class UsageRecordingClient:
 
 def _status(exc: BaseException) -> Any:
     return getattr(exc, "status_code", None) or type(exc).__name__
-
-
-def _is_transient(exc: BaseException) -> bool:
-    """Rate limits, server errors, and timeouts or dropped connections."""
-    if getattr(exc, "status_code", None) in (429, 500, 502, 503, 504):
-        return True
-    return type(exc).__name__ in ("APIConnectionError", "APITimeoutError")
 
 
 class DefendedToolsExecutor(ToolsExecutor):
