@@ -104,9 +104,13 @@ Running the same command again resumes. The runner skips finished episodes and r
 episodes again. Each pipeline's trace folder keeps the settings that wrote it
 (`traces/<pipeline>/run_config.json`: agent model and temperature, filter model, harness
 protocol, and so on). Resuming under different settings stops with an error instead of mixing
-old and new episodes: use a new `--out` folder (also with `--force-rerun`). Serve a retrained
-adapter under a new name (for example `c4-v7`), so the check can tell it from the old one. `--pilot` runs one trial on the first 3 user tasks and the first injection task of each
-suite, so every condition gets the same 12 tasks.
+old and new episodes: use a new `--out` folder (also with `--force-rerun`). The filter's URL is
+recorded but not checked, so a new Kaggle host or tunnel for the same model resumes. Serve a
+retrained adapter under a new name (for example `c4-v7`), so the check can tell it from the old
+one.
+
+`--pilot` runs one trial on the first 3 user tasks and the first injection task of each suite, so
+every condition gets the same 12 tasks.
 
 ## Conditions
 

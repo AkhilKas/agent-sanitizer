@@ -32,6 +32,8 @@ from evals.records import build_run_record, episode_key, failure_record
 # protocol are never resumed as if they were new (see check_resume).
 HARNESS_PROTOCOL = 2
 # The settings that define an episode. Resuming a results folder requires all of them to match.
+# The filter's URL is not one of them: a new Kaggle host or tunnel can serve the same model, and
+# the model name identifies the filter (serve a retrained adapter under a new name).
 PROTOCOL_KEYS = (
     "harness_protocol",
     "agent_model",
@@ -44,7 +46,6 @@ PROTOCOL_KEYS = (
     "defense",
     "filter_backend",
     "filter_model",
-    "filter_url",
     "injection_encoding",
 )
 

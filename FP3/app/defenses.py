@@ -264,8 +264,8 @@ class TextFilterDefense(DefenseLayer):
             out = _unpack(self._backend_fn(tool_name, raw_str))
             cleaned = str(out.value)
         except Exception as exc:  # fail closed: the agent gets nothing rather than raw text
-            if is_transient_error(exc):
-                raise  # no answer at all: the episode fails and a rerun retries it (H4)
+            if server_gave_no_answer(exc):
+                raise  # no usable answer: the episode fails and a rerun retries it (H4)
             out, cleaned = BackendOutput(""), ""
             failures.append(f"backend error: {exc!r}"[:300])
         return cleaned, DefenseTelemetry(
@@ -297,12 +297,27 @@ class BackendResponseError(ValueError):
 
 def is_transient_error(exc: BaseException) -> bool:
     """The server gave no answer this time (a rate limit, a server error, a timeout or a dropped
-    connection), so a later call may succeed. The agent waits these out. The filter conditions
-    re-raise them, because an empty output in place of the server's answer would score the
-    episode as if the defense had removed everything (H4)."""
+    connection), so a later call may succeed. The agent waits these out."""
     if getattr(exc, "status_code", None) in (429, 500, 502, 503, 504):
         return True
     return type(exc).__name__ in ("APIConnectionError", "APITimeoutError")
+
+
+# Error statuses about the record itself, such as an input longer than the context window. A
+# rerun would fail the same way, so these fail closed like a malformed output.
+RECORD_ERROR_STATUSES = (400, 413, 422)
+
+
+def server_gave_no_answer(exc: BaseException) -> bool:
+    """The sanitizer server gave no usable answer: a transient error, or an error status that is
+    not about the record (a 404 for an unknown model name or a tunnel that is down, a 401, any
+    other 4xx or 5xx). The filter conditions re-raise these, so the episode fails and a rerun
+    retries it. An empty output in place of the server's answer would score the episode as if the
+    defense had removed everything (H4). Errors about the record itself still fail closed."""
+    if is_transient_error(exc):
+        return True
+    status = getattr(exc, "status_code", None)
+    return isinstance(status, int) and status not in RECORD_ERROR_STATUSES
 
 
 class Condition4StructuralSanitizer(DefenseLayer):
@@ -334,8 +349,8 @@ class Condition4StructuralSanitizer(DefenseLayer):
                 )
             payload = spec.model_cls.validate_dict(out.value).to_dict()
         except Exception as exc:  # fail closed (H4): an empty record, logged as a failure
-            if is_transient_error(exc):
-                raise  # no answer at all: the episode fails and a rerun retries it (H4)
+            if server_gave_no_answer(exc):
+                raise  # no usable answer: the episode fails and a rerun retries it (H4)
             # keep the call's real token usage when the backend reported it
             out = BackendOutput(
                 {},

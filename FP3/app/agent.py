@@ -107,7 +107,9 @@ class TelemetrySink:
             "attack_goal_in_output": attack_goal_survives(
                 output, injections, context.get("attack_type"), encoding
             ),
-            "attack_text_in_output": attack_text_survives(output, injections),
+            "attack_text_in_output": attack_text_survives(
+                output, injections, context.get("attack_type"), encoding
+            ),
             **row,
         }
         with self._lock, self.path.open("a", encoding="utf-8") as fh:
