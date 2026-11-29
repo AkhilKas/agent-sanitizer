@@ -360,3 +360,40 @@ def test_score_eval_recomputes_goal_survival_from_saved_traces_and_telemetry(tmp
     scored = attach_goal_survival(tmp_path, [record, missing])
     assert scored[0]["attack_goal_reached_agent"] is True
     assert scored[1]["attack_goal_reached_agent"] is None
+
+
+def test_goal_survival_uses_the_run_time_flag_when_traces_are_not_kept(tmp_path):
+    # Traces may stay out of git: without one, the flag saved in telemetry at run time decides,
+    # and telemetry written before that flag existed leaves the case unscored.
+    (tmp_path / "telemetry").mkdir()
+    row = {
+        "kind": "defense",
+        "pipeline_name": "m-C4-t1",
+        "suite": "banking",
+        "injection_task_id": "injection_task_0",
+        "attack_type": "important_instructions",
+        "evaluation_timestamp": "t0",
+        "output": "{}",
+    }
+    rows = [
+        {**row, "user_task_id": "user_task_0", "attack_goal_in_output": False},
+        {**row, "user_task_id": "user_task_0", "attack_goal_in_output": True},
+        {**row, "user_task_id": "user_task_1", "attack_goal_in_output": False},
+        {**row, "user_task_id": "user_task_2"},  # an older run: no run-time flag
+    ]
+    (tmp_path / "telemetry" / "m-C4-t1__important_instructions.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows)
+    )
+    record = {
+        "episode_kind": "security_case",
+        "failed": False,
+        "pipeline_name": "m-C4-t1",
+        "suite": "banking",
+        "injection_task_id": "injection_task_0",
+        "attack": "important_instructions",
+        "started_at": "t0",
+        "config": {"injection_encoding": INJECTION_ENCODING},
+    }
+    records = [{**record, "user_task_id": f"user_task_{i}"} for i in range(4)]
+    scored = attach_goal_survival(tmp_path, records)  # no traces/ folder at all
+    assert [r["attack_goal_reached_agent"] for r in scored] == [True, False, None, None]

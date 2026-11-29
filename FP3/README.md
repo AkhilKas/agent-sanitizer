@@ -21,7 +21,7 @@ FP3/
 │   ├── records.py            what a run record contains
 │   ├── metrics.py            utility, ASR, intervals, McNemar's test, cost
 │   ├── components.py         payload removal, typed-value errors, key-fact recall
-│   ├── survival.py           RQ3 goal survival, recomputed from saved traces and telemetry
+│   ├── survival.py           RQ3 goal survival from saved telemetry (recomputed if traces exist)
 │   ├── checks.py             checks that the metrics measure what they claim
 │   └── data/                 scorer_check_samples.jsonl
 ├── tests/                    tests for the app and the metrics, plus one offline end-to-end run
@@ -95,7 +95,9 @@ Each command saves its output in `results/<name>/`:
 
 - **`runs/`** has one record per episode. A record holds the task, condition, trial, model and
   configuration, the final answer, steps, tool calls, errors, start time, duration, and token use.
-- **`traces/`** has AgentDojo's own trace of each episode.
+- **`traces/`** has AgentDojo's own trace of each episode. Resuming a run and
+  `check_eval.py --results` need them. Scoring does not, except to recompute RQ3 goal survival
+  for runs made before the harness saved it in telemetry.
 - **`telemetry/`** has one row per defense call and per agent LLM call.
 
 Running the same command again resumes. The runner skips finished episodes and runs failed
