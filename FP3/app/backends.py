@@ -19,7 +19,7 @@ from typing import Any
 from agent_sanitizer.schemas.tool_schemas import get_tool_schema
 from agent_sanitizer.training.qlora_config import build_sft_messages, unescape_special_tokens
 
-from app.defenses import BackendOutput
+from app.defenses import BackendOutput, BackendResponseError
 
 # Copied verbatim from data_filter_defense.py, including its leading '"' and curly apostrophe,
 # so Condition 3 reproduces the released AgentDojo setup exactly.
@@ -102,7 +102,11 @@ class SanitizerClient:
             },
         }
         text, n_in, n_out = self._chat(build_sft_messages(tool_name, raw, "json"), response_format)
-        return BackendOutput(json.loads(text), n_in, n_out)
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError as exc:  # e.g. a string that ran to max_tokens
+            raise BackendResponseError(f"invalid JSON: {exc}", n_in, n_out) from exc
+        return BackendOutput(value, n_in, n_out)
 
     def text_record(self, tool_name: str, raw: str) -> BackendOutput:
         """Conditions 4-T and 2: cleaned record in its original format."""

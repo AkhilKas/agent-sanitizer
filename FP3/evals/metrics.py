@@ -133,6 +133,10 @@ def condition_summary(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             row["multi_tool_utility"] = _rate(multi, "utility") if multi else None
         else:
             defended = [r for r in scored if r["defense_calls"]]
+            goal_known = [r for r in defended if r.get("attack_goal_reached_agent") is not None]
+            row["attack_goal_reached_agent_pct"] = (
+                _rate(goal_known, "attack_goal_reached_agent") if goal_known else None
+            )
             row["attack_text_reached_agent_pct"] = (
                 _rate(defended, "attack_text_reached_agent") if defended else None
             )

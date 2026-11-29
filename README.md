@@ -7,7 +7,7 @@ Research codebase and evaluation harness for **Group 4 (Training and Benchmarkin
 - **How to run every script, end to end:** [USEME.md](USEME.md)
 - **FP3 harness (W10b layout) and sample records:** [FP3/](FP3/). It is the only copy of
   the harness, and it imports the schemas, validator and sanitizer prompt from this package.
-- **FP3 report draft (source for the PDF):** [docs/FP3_report.md](docs/FP3_report.md)
+- **Early FP3 report draft, written before the pilots (the report itself is submitted as a PDF):** [docs/FP3_report.md](docs/FP3_report.md)
 - **Design decisions made after FP2 (model choice, per-record sanitizing, schemas, harness):** [docs/DECISIONS.md](docs/DECISIONS.md)
 
 ---

@@ -24,6 +24,7 @@ from evals.metrics import (
     mcnemar_table,
 )
 from evals.runner import read_jsonl
+from evals.survival import attach_goal_survival
 
 
 def fmt(value, digits=1):
@@ -52,7 +53,7 @@ def agent_tables(records):
         )
     lines += [
         "",
-        "| condition | attack | episodes | failed (harness / AgentDojo) | step-limit stops | s/episode | agent steps | agent tokens/episode | defense ms/call | defense tokens/episode | validator nulls | filter failures | attack text reached agent % |",
+        "| condition | attack | episodes | failed (harness / AgentDojo) | step-limit stops | s/episode | agent steps | agent tokens/episode | defense ms/call | defense tokens/episode | validator nulls | filter failures | attack goal reached agent % |",
         "|" + "---|" * 13,
     ]
     for c in conditions:
@@ -61,7 +62,7 @@ def agent_tables(records):
             f"{c['step_limit_stops']} | {fmt(c['mean_duration_s'], 2)} | {fmt(c['mean_agent_steps'])} | "
             f"{fmt(c['mean_agent_tokens'], 0)} | {fmt(c['mean_defense_ms_per_call'], 0)} | "
             f"{fmt(c['mean_defense_tokens_per_episode'], 0)} | {c['validator_nulls']} | {c['defense_failures']} | "
-            f"{fmt(c.get('attack_text_reached_agent_pct'))} |"
+            f"{fmt(c.get('attack_goal_reached_agent_pct'))} |"
         )
     capability = capability_summary(records)
     if capability:
@@ -128,6 +129,7 @@ def main():
     folder = Path(parser.parse_args().folder)
 
     records = [r for p in sorted((folder / "runs").glob("*.jsonl")) for r in read_jsonl(p)]
+    records = attach_goal_survival(folder, records)
     lines, report = agent_tables(records) if records else ([], {})
     if (folder / "components").exists():
         comp_lines, report["components"] = component_tables(folder / "components")
