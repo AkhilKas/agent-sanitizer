@@ -128,7 +128,8 @@ every condition gets the same 12 tasks.
 
 `results/sample-offline/` is a small sample made with the scripted agent and the regex fallback
 filters. It shows the file formats. It is not experimental data. The pilot writes to
-`results/pilot/`.
+`results/pilot/`. `results/pilot_local/` is Pilot 2: the same preset in all seven conditions with a
+local agent on Kaggle, run through `run_eval_local.py` (see `../kaggle/local_pilot/README.md`).
 
 ## Troubleshooting
 
