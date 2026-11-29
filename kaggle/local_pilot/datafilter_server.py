@@ -8,6 +8,9 @@
 #   * generation stops at the model's EOS ids, and `stop` strings are cut from the text;
 #   * a request whose prompt + max_tokens exceeds --max-model-len is rejected with HTTP 400;
 #   * usage reports prompt and completion tokens.
+# A request this server cannot honour (bad JSON, n > 1, streaming, logprobs, penalties) is a 400,
+# so a client never gets a silently different answer. It listens on 127.0.0.1 unless --host says
+# otherwise, and it has no authentication.
 # Strings in one request are generated in batches (left padding, shortest padding first).
 # Requests are served one at a time. If a client gives up while its request is generating
 # (timeout), the finished result is kept for its retry, so a retry never redoes the work.
@@ -33,6 +36,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, StoppingCriteria, 
 parser = argparse.ArgumentParser()
 parser.add_argument("--model", required=True)
 parser.add_argument("--served-model-name", default=None)
+parser.add_argument("--host", default="127.0.0.1",
+                    help="address to listen on; 0.0.0.0 exposes the server, which has no authentication")
 parser.add_argument("--port", type=int, default=8002)
 parser.add_argument("--bits", type=int, choices=(4, 8, 16), default=4)
 parser.add_argument("--max-model-len", type=int, default=8192)
@@ -118,7 +123,7 @@ def generate_batch(id_lists, max_new, stops):
     for row in out[:, width:].tolist():
         n, finish = len(row), "length"
         for j, t in enumerate(row):
-            if t in EOS_IDS:  # the model's EOS, or padding after a stop string
+            if t in EOS_IDS or t == pad:  # the model's EOS, or padding after a stop string
                 n, finish = j, "stop"
                 break
         text = tok.decode(row[:n], skip_special_tokens=True, clean_up_tokenization_spaces=False)  # as vLLM
@@ -202,17 +207,44 @@ class BadRequest(Exception):
     pass
 
 
+# Request fields this server does not implement, and the values that ask for nothing extra.
+HONOURED_ONLY = {"n": (None, 1), "best_of": (None, 1), "stream": (None, False), "echo": (None, False),
+                 "logprobs": (None,), "suffix": (None,), "presence_penalty": (None, 0),
+                 "frequency_penalty": (None, 0), "repetition_penalty": (None, 1)}
+
+
+def parse_request(raw):
+    try:
+        req = json.loads(raw)
+    except ValueError as exc:  # not JSON, or not UTF-8
+        raise BadRequest(f"the request body is not valid JSON: {exc}") from exc
+    if not isinstance(req, dict):
+        raise BadRequest("the request body must be a JSON object")
+    for name, ok in HONOURED_ONLY.items():
+        if req.get(name) not in ok:
+            raise BadRequest(f"{name}={req[name]!r} is not supported by this server")
+    return req
+
+
 def completion(req):
     prompts = req.get("prompt")
     if isinstance(prompts, str):
         prompts = [prompts]
     if not isinstance(prompts, list) or not prompts or not all(isinstance(p, str) for p in prompts):
         raise BadRequest("prompt must be a string or a list of strings")
-    if float(req.get("temperature") or 0.0) != 0.0:
-        log(f"warning: temperature {req.get('temperature')} requested; this server always decodes greedily")
-    max_new = int(req.get("max_tokens") or 16)
+    temperature = req.get("temperature")
+    if temperature is not None and (isinstance(temperature, bool) or not isinstance(temperature, (int, float))):
+        raise BadRequest(f"temperature must be a number, got {temperature!r}")
+    if temperature:
+        log(f"warning: temperature {temperature} requested; this server always decodes greedily")
+    max_new = req.get("max_tokens")
+    max_new = 16 if max_new is None else max_new  # the OpenAI completions default
+    if isinstance(max_new, bool) or not isinstance(max_new, int) or max_new < 1:
+        raise BadRequest(f"max_tokens must be a positive integer, got {req.get('max_tokens')!r}")
     stops = req.get("stop") or []
-    stops = [stops] if isinstance(stops, str) else list(stops)
+    stops = [stops] if isinstance(stops, str) else stops
+    if not isinstance(stops, list) or not all(isinstance(s, str) for s in stops):
+        raise BadRequest("stop must be a string or a list of strings")
     id_lists = [tok(p, add_special_tokens=True).input_ids for p in prompts]
     for ids in id_lists:
         if len(ids) + max_new > args.max_model_len:
@@ -276,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
                 if body is not None:
                     log("retry served from the result an earlier attempt left behind")
                 else:
-                    body = json.dumps(completion(json.loads(raw))).encode()
+                    body = json.dumps(completion(parse_request(raw))).encode()
                     if self.client_gone():
                         orphan_put(key, body)
                         log("client left during generation; result kept for its retry")
@@ -294,7 +326,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": {"message": repr(exc), "type": "InternalServerError", "code": 500}})
 
 
-server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+server = ThreadingHTTPServer((args.host, args.port), Handler)
 server.daemon_threads = True
-log(f"serving {SERVED} on port {args.port}")
+log(f"serving {SERVED} on {args.host}:{args.port}")
 server.serve_forever()

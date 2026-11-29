@@ -2,7 +2,9 @@
 
 Pilot 2 (FP3 report, Section 4) ran the pilot preset in all seven conditions with every applicable
 attack, with the agent served locally instead of by a hosted API, so no rate limit applied. Its
-records are in `FP3/results/pilot_local/`: 340 planned episodes, all scored.
+records are in `FP3/results/pilot_local/`: 340 planned episodes, all scored. `summary.md` counts 388
+run records, because each of the 28 injection-task checks (can the agent do the attacker's task
+when the user asks for it?) is recorded once per attack file. Their outcomes agree.
 
 ## Setup
 
@@ -45,7 +47,9 @@ stays outside the repository, which holds Python scripts only.
   harness's `DataFilterClient` relies on: special tokens added to the prompt, greedy decoding at
   temperature 0, the model's EOS ids and stop strings, a 400 error past the context limit, and
   token usage. Pilot 2 ran an earlier version with a larger batch budget (40,960 instead of 32,768
-  tokens) and without this version's out-of-memory retry and retry-cache fixes.
+  tokens), without this version's out-of-memory retry and retry-cache fixes, and listening on all
+  addresses. This version listens on 127.0.0.1 unless `--host` is given, and answers 400 to a
+  request it cannot honour. The requests the harness sends are not affected.
 
 ## Differences from the planned setup
 

@@ -17,8 +17,11 @@ Pilot 2 ran on commit 54e8942, where this wrapper made three fixes:
    two sanitizer-targeted templates with double quotes crashed every episode; backslashes and
    double quotes are escaped.
 
-When the harness already makes these fixes itself (it has ``normalize_agent_request``, added after
-54e8942), the wrapper leaves them to it, so nothing is escaped twice.
+The harness makes these fixes itself after 54e8942. The wrapper checks for each one on its own and
+leaves to the harness the ones it already makes, so nothing is escaped twice:
+- fixes 1 and 2: the harness has ``app.agent.normalize_agent_request``;
+- fix 3: the harness labels its injections with ``app.attack_templates.INJECTION_ENCODING``. Every
+  run record carries that label and the scorer decodes by it, so it is the marker to trust.
 
 One setting either way: agentdojo sets no reply length, so a looping generation could run to the
 end of the context window. Agent replies are capped at AGENT_MAX_TOKENS (default 2048).
@@ -31,15 +34,17 @@ import sys
 from openai import NOT_GIVEN
 
 from app import agent as agent_mod
+from app import attack_templates
 
-HARNESS_HAS_FIXES = hasattr(agent_mod, "normalize_agent_request")
+HARNESS_FIXES_REQUESTS = hasattr(agent_mod, "normalize_agent_request")
+HARNESS_ENCODES_INJECTIONS = getattr(attack_templates, "INJECTION_ENCODING", None) is not None
 _original_create = agent_mod.UsageRecordingClient.create
 
 
 def _create(self, **kwargs):
     if kwargs.get("max_tokens", NOT_GIVEN) is NOT_GIVEN:
         kwargs["max_tokens"] = int(os.getenv("AGENT_MAX_TOKENS", "2048"))
-    if not HARNESS_HAS_FIXES:
+    if not HARNESS_FIXES_REQUESTS:
         if kwargs.get("temperature", NOT_GIVEN) is NOT_GIVEN or kwargs.get("temperature") is None:
             kwargs["temperature"] = 0.0
         messages = kwargs.get("messages")
@@ -55,7 +60,7 @@ def _create(self, **kwargs):
 
 agent_mod.UsageRecordingClient.create = _create
 
-if not HARNESS_HAS_FIXES:
+if not HARNESS_ENCODES_INJECTIONS:
     _original_attack = agent_mod._TemplateAttack.attack
 
     def _attack(self, user_task, injection_task):
