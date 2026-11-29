@@ -11,6 +11,11 @@ when the user asks for it?) is recorded once per attack file. Their outcomes agr
 Kaggle, 2 × NVIDIA T4, Nov 28, 2026. Repository at commit 54e8942, pilot adapters from release
 `pilot-adapters-v1`, vLLM 0.34.0.
 
+The run records say `"git_commit": "unknown"` because the copy on Kaggle was a zip of the
+repository without its `.git` folder. All 413 repository files in that zip are identical to commit
+54e8942. The wrapper ran from outside that copy and is committed as `FP3/run_eval_local.py`, with
+checks added since that leave each fix to the harness once the harness makes it.
+
 | GPU | Phase A: C0, C1, C2, C2-S, C4, C4-T in parallel (49 min) | Phase B: C3 (22 min) |
 |---|---|---|
 | 0 | agent on port 8000 (command 1) | the same agent server |
