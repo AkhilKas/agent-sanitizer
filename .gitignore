@@ -59,4 +59,8 @@ data/processed/enron/seeds.jsonl
 # traces were committed before this rule and stay tracked. See docs/DECISIONS.md H16.
 FP3/results/*/traces/
 FP3/results/screen/*/traces/
+# Exception: pilot runs keep their traces (old-harness RQ3 survival is scored from them; H16).
+!FP3/results/pilot/traces/
+!FP3/results/pilot_local/traces/
+!FP3/results/sample-offline/traces/
 archives/

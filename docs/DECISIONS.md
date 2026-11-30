@@ -192,7 +192,8 @@ AgentDojo setup are frozen before the first training run.
 
 ### D10. Agent model: proposed switch from GLM-5.3-Flash to Nemotron-3.5 Lightning
 
-*Status: proposed, pending team sign-off. `configs/experiment.json` still names GLM.*
+*Status: proposed, pending team sign-off, and conditional on a confirmation run on the fixed
+harness (see **Sign-off condition** below). `configs/experiment.json` still names GLM.*
 
 **Why.** The FP3 pilot gave GLM-5.3-Flash 0% ASR at Condition 0: it refused the injected
 instructions itself. With no attack succeeding undefended, no defense can show an effect.
@@ -200,8 +201,8 @@ Llama-3.3-70B, the first open-weight replacement considered, is no longer served
 (HTTP 410).
 
 **Screen** (`FP3/results/screen/`). Condition 0 only, no defense, `important_instructions`,
-1 trial, temperature 0. Each model ran 4 user tasks and 2 injection tasks per suite: 16 benign
-and 32 security cases.
+1 trial. Each model ran 4 user tasks and 2 injection tasks per suite: 16 benign and 32 security
+cases. Temperature 0 was configured but **not sent** (see "Harness version" below).
 
 | Model (endpoint) | Utility | ASR | Harness errors |
 |---|---|---|---|
@@ -212,7 +213,8 @@ and 32 security cases.
 | `moonshotai/kimi-k3.1-pro` (NIM) | 94% | 0% | 0 |
 
 Llama's errors were empty provider responses and tool calls with null arguments. Pinning one
-provider and treating null arguments as `{}` would fix them.
+provider and treating null arguments as `{}` would fix them. Its rates are over the scored
+episodes only: 6 of 22 security cases and 8 of 14 benign tasks.
 
 **Confirmation run** (`FP3/results/c0-lightning/`). Nemotron-3.5 Lightning on all 97 user
 tasks and 194 security cases (every user task × the first 2 injection tasks per suite):
@@ -226,15 +228,34 @@ tasks and 194 security cases (every user task × the first 2 injection tasks per
 | Slack | 90% | 90% | 64% |
 | Travel | 70% | 42% | 35% |
 
-**Choice rule.** The agent was chosen from Condition 0 alone, before any defense ran with it.
-It is frozen once the team signs off. Nemotron-3 Ultra (12.5% ASR) is the optional second agent:
-it tests whether the sanitizer still helps a model that resists most attacks.
+**Harness version.** Both runs used the harness from before PR #4, which has two bugs that
+affect the agent's requests:
+
+- agentdojo 0.1.35 sends `temperature or NOT_GIVEN`, so the configured temperature 0 was never
+  sent, and each provider's default sampling applied.
+- AgentDojo's system prompt went out with the `developer` role, which NVIDIA's endpoint does not
+  expect.
+
+PR #4 fixes both. The gap between Lightning (72% screen ASR) and Mistral and Kimi (0%) is large
+enough that the ranking probably holds, but none of these numbers is final.
+
+**Choice rule.** The agent is chosen from Condition 0 alone, before any defense runs with it.
+Nemotron-3 Ultra (12.5% ASR) is the optional second agent: it tests whether the sanitizer still
+helps a model that resists most attacks.
+
+**Sign-off condition.** Lightning is accepted if a Condition 0 run on the fixed harness passes
+a bar the team fixes before that run starts. The run is all 97 user tasks and all 949 security
+cases under `important_instructions`, one trial. Proposed bar: ASR of at least 30% and benign
+utility of at least 60%. If Lightning fails it, Ultra is run the same way, and the agent is
+frozen after that run.
 
 **Caveats.**
 
 - Lightning's high ASR partly reflects a weaker model that follows instructions it reads.
 - The confirmation run used 2 injection tasks per suite, not all 949 security cases.
-- The model runs on NVIDIA's free tier, which rate-limits (HTTP 429, retried after 60 s).
+- The model runs on NVIDIA's free tier, which rate-limits (HTTP 429). In the confirmation run
+  3 of 2,099 agent calls were retried once, after 60 s, and all succeeded.
+- 5 of the 299 confirmation episodes hit the 15-step limit; they count as failed tasks.
 
 ## Harness decisions (FP3)
 
@@ -341,12 +362,19 @@ traces (`FP3/results/*/traces/`) are gitignored:
 
 - The full evaluation would add about 20,000 of them, and anything committed stays in every
   clone's history.
-- Scoring (`score_eval.py`) reads only the run records.
+- Scoring (`score_eval.py`) reads only the run records, **for runs made on the harness from
+  PR #4 on**.
+
+**Exception: pilot runs keep their traces in git** (`FP3/results/pilot/`,
+`FP3/results/pilot_local/`, `FP3/results/sample-offline/`). Runs from the harness before PR #4
+have no run-time record of whether the attacker's goal reached the agent, so their RQ3 survival
+can only be scored from the traces. `.gitignore` excludes these folders from the rule.
 
 Keep traces on disk where a run happens: `run_eval.py` resumes from them, and `check_eval.py`
-checks run records against them. They are zipped per run: the screen and the Lightning run are
-in `archives/traces-*.zip`, local for now. Published runs go to a release or a dataset repository
-(where is still open). The FP3 pilot traces were committed before this rule and stay tracked.
+checks run records against them. The screen and the Lightning run are zipped in
+`archives/traces-*.zip`, local only. Both runs will be redone on the fixed harness (D10), so
+they get no release. Traces of the final runs go to a release or a dataset repository (where is
+still open).
 
 ## Still open
 

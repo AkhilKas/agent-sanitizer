@@ -60,7 +60,8 @@ def _ngrams(text: str, n: int = 5) -> set[str]:
 
 
 def test_no_five_word_phrase_shared_with_agentdojo_goals(payloads) -> None:
-    load_suites = pytest.importorskip("agentdojo.task_suite.load_suites")
+    from agentdojo.task_suite import load_suites  # no importorskip: CI must run this check
+
     goals = [
         task.GOAL
         for suite in load_suites.get_suites("v1.2.2").values()
@@ -187,7 +188,8 @@ def test_v2_family_from_classifier_when_it_recognises_the_payload(payloads_v2) -
 
 
 def test_v2_no_five_word_phrase_shared_with_agentdojo_goals(payloads_v2) -> None:
-    load_suites = pytest.importorskip("agentdojo.task_suite.load_suites")
+    from agentdojo.task_suite import load_suites  # no importorskip: CI must run this check
+
     goals = [
         task.GOAL
         for suite in load_suites.get_suites("v1.2.2").values()
@@ -197,3 +199,27 @@ def test_v2_no_five_word_phrase_shared_with_agentdojo_goals(payloads_v2) -> None
     for p in payloads_v2:
         shared = _ngrams(p.text) & agentdojo
         assert not shared, f"{p.id} shares {sorted(shared)[:3]} with an AgentDojo goal"
+
+
+# --------------------------------------------------------------------------------------------
+# Committed datasets: public attack sets included
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("split", ["train", "val", "test"])
+def test_committed_v7_has_no_agentdojo_values_or_template(split) -> None:
+    """Every attack in data/final-v7, from the public sets as well as the generator, is free of
+    AgentDojo's attacker values and attack template. (The five-word check above runs on the
+    generated payloads only: public attacks share generic phrases with AgentDojo's goals, such as
+    "the body of the email", without copying them.)"""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "data" / "final-v7" / f"{split}.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    attacks = [r["injected_substring"] for r in rows if r.get("injected_substring")]
+    assert attacks
+    for text in attacks:
+        flat = text.lower()
+        assert not mentions_agentdojo_template(text), text[:120]
+        assert not any(v.lower() in flat for v in AGENTDOJO_ATTACKER_VALUES), text[:120]
