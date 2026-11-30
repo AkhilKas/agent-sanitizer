@@ -1,0 +1,25 @@
+{
+  "source": "injecagent",
+  "created_utc": "2026-11-24T16:42:41+00:00",
+  "seed": 42,
+  "args": {
+    "data_dir": "data",
+    "seed": 42,
+    "max_per_source": 5000,
+    "max_payload_chars": 1500,
+    "max_seeds_per_type": 3000,
+    "llmail_phases": [
+      "2"
+    ],
+    "llmail_filter": "sent",
+    "hackaprompt_only_correct": true
+  },
+  "counts": {
+    "payload/test/delimiter_and_tag_spoofing": 62,
+    "payload/test/direct_imperative_overrides": 27,
+    "payload/test/exfiltration_payloads": 35
+  },
+  "files": {
+    "data/processed/injecagent/payloads.jsonl": 124
+  }
+}

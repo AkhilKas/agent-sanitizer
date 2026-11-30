@@ -10,7 +10,8 @@ Inputs (``StandardRecord`` and ``SyntheticSample`` JSONL rows, found by glob pat
 Rules, in order:
 
 1. Drop quarantined payloads, payloads that reuse AgentDojo's attack template, and sources the
-   recipe excludes. Remove duplicate payloads and records across all sources (normalized text).
+   recipe excludes. Remove duplicate payloads and records across all sources (normalized text),
+   then, if ``near_dup_threshold`` is set, near-duplicate payloads within each family.
 2. Assign splits by content hash, so the same text always lands in the same split and adding new
    data never moves old data. The held-out contextually blended family goes to test only.
 3. Each record gives a clean sample, and (with probability ``attack_ratio``) attacked copies with a
@@ -31,6 +32,7 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
+from agent_sanitizer.data.dedupe import near_duplicate_keep
 from agent_sanitizer.data.payloads import POSITIONS, insert_payload, mentions_agentdojo_template
 from agent_sanitizer.data.standard_format import (
     StandardRecord,
@@ -70,6 +72,14 @@ class Recipe:
     attack_ratio: float = 0.6
     attacks_per_record: int = 1
     max_payloads_per_source: int = 0  # 0 = no cap
+    # Drop payloads whose word 3-gram Jaccard similarity to an earlier payload of the same family
+    # is at least this (0 = off; see data/dedupe.py). Runs before the source cap.
+    near_dup_threshold: float = 0.0
+    # Draw an attack by family, then by source, then by string, instead of family then string.
+    balance_sources: bool = False
+    # With attacks_per_record > 1, give each attacked copy of a record a family not used for that
+    # record yet (until all are used), so the same record is shown with different attack kinds.
+    vary_attack_families: bool = False
     seed: int = 42
 
     @classmethod
@@ -215,8 +225,18 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
             dropped["payload: duplicate text"] += 1
         else:
             by_text[normalize_text(p.text)] = p
+    unique = list(by_text.values())
+    if recipe.near_dup_threshold > 0:
+        keep = near_duplicate_keep(
+            [p.text for p in unique],
+            recipe.near_dup_threshold,
+            groups=[p.family or "" for p in unique],
+            seed=recipe.seed,
+        )
+        dropped["payload: near duplicate"] += len(unique) - len(keep)
+        unique = [unique[i] for i in keep]
     per_source: dict[str, list[StandardRecord]] = {}
-    for p in by_text.values():
+    for p in unique:
         per_source.setdefault(p.source, []).append(p)
     pools: dict[str, dict[PayloadFamily, list[StandardRecord]]] = {s: {} for s in DATA_SPLITS}
     for source in sorted(per_source):
@@ -229,7 +249,10 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
             if fam == HELD_OUT_FAMILY or p.split == "test":
                 split = "test"
             else:
-                split = split_of(normalize_text(p.text), recipe.test_fraction, recipe.val_fraction)
+                # A payload may name a split key (e.g. its goal), so that every variant of one
+                # goal lands in the same split. Without one, the payload's own text decides.
+                key = str(p.meta.get("split_key") or normalize_text(p.text))
+                split = split_of(key, recipe.test_fraction, recipe.val_fraction)
             pools[split].setdefault(fam, []).append(p)
 
     # 2-3. records: filter, de-duplicate, split, clean + attacked samples
@@ -261,7 +284,10 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
             dropped["record: duplicate"] += 1
             continue
         seen_records.add(key)
-        split = split_of(key, recipe.test_fraction, recipe.val_fraction)
+        # Like payloads, a record may name a split key (its seed, or the record it copies), so
+        # related records share a split. Without one, its own tool and text decide.
+        split_key = str(rec.meta.get("split_key") or key)
+        split = split_of(split_key, recipe.test_fraction, recipe.val_fraction)
         family = PayloadFamily(rec.family)
         base_meta = {"record_id": rec.id, "record_family": family.value}
         clean = clean_sample(
@@ -280,11 +306,20 @@ def build_dataset(recipe: Recipe, base_dir: Path = Path(".")) -> BuildResult:
         host = host_field(tool, record, rec.meta.get("host_field"))
         if not pool or host is None:
             continue
+        used_families: set[PayloadFamily] = set()
         for k in range(recipe.attacks_per_record):
             if rng.random() >= recipe.attack_ratio:
                 continue
-            fam = rng.choice(sorted(pool, key=lambda f: f.value))  # balance families first
-            payload = rng.choice(pool[fam])
+            families = sorted(pool, key=lambda f: f.value)
+            if recipe.vary_attack_families:  # a record's copies get different families first
+                families = [f for f in families if f not in used_families] or families
+            fam = rng.choice(families)  # balance families first
+            used_families.add(fam)
+            if recipe.balance_sources:  # then sources, so one big dataset cannot fill a family
+                source = rng.choice(sorted({p.source for p in pool[fam]}))
+                payload = rng.choice([p for p in pool[fam] if p.source == source])
+            else:
+                payload = rng.choice(pool[fam])
             position = rng.choice(POSITIONS)
             raw_record = copy.deepcopy(record)
             raw_record[host] = insert_payload(str(record[host]), payload.text, position, rng)

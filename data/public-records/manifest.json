@@ -1,0 +1,53 @@
+{
+  "created_utc": "2026-11-24T17:06:11+00:00",
+  "seed": 42,
+  "parts": [
+    "hotel",
+    "restaurant",
+    "car",
+    "webpage",
+    "enron"
+  ],
+  "inputs": {
+    "seed_emails": 252,
+    "distinct_seed_emails": 116,
+    "teacher_records": 156,
+    "all_seeds_by_type": {
+      "email": 3252,
+      "webpage": 3000,
+      "restaurant_review": 1207,
+      "hotel_review": 3000,
+      "car_review": 3000
+    }
+  },
+  "records": 640,
+  "by_kind": {
+    "hotel": 150,
+    "restaurant": 150,
+    "car": 80,
+    "webpage": 180,
+    "enron": 80
+  },
+  "by_tool": {
+    "get_draft_emails": 16,
+    "get_rating_reviews_for_car_rental": 80,
+    "get_rating_reviews_for_hotels": 150,
+    "get_rating_reviews_for_restaurants": 150,
+    "get_received_emails": 16,
+    "get_sent_emails": 16,
+    "get_unread_emails": 16,
+    "get_webpage": 180,
+    "search_emails": 16
+  },
+  "by_family": {
+    "benign": 567,
+    "hard_negative_imperative": 73
+  },
+  "by_source": {
+    "assembled:opinrank": 230,
+    "assembled:cebab": 150,
+    "assembled:c4": 180,
+    "assembled:enron": 80
+  },
+  "without_key_facts": 113
+}

@@ -1,0 +1,49 @@
+{
+  "created_utc": "2026-11-30T21:59:55+00:00",
+  "seed": 42,
+  "parts": [
+    "files",
+    "calendar",
+    "enron_slack"
+  ],
+  "inputs": {
+    "seed_emails": 252,
+    "distinct_seed_emails": 116,
+    "teacher_records": 156,
+    "all_seeds_by_type": {
+      "email": 3252,
+      "webpage": 3000,
+      "restaurant_review": 1207,
+      "meeting_notes": 203,
+      "meeting_topic": 495,
+      "hotel_review": 3000,
+      "car_review": 3000
+    }
+  },
+  "records": 547,
+  "by_kind": {
+    "files": 193,
+    "calendar": 234,
+    "enron_slack": 120
+  },
+  "by_tool": {
+    "get_day_calendar_events": 117,
+    "get_file_by_id": 39,
+    "list_files": 39,
+    "read_channel_messages": 60,
+    "read_file": 38,
+    "read_inbox": 60,
+    "search_calendar_events": 117,
+    "search_files": 38,
+    "search_files_by_filename": 39
+  },
+  "by_family": {
+    "benign": 498,
+    "hard_negative_imperative": 49
+  },
+  "by_source": {
+    "assembled:meetings": 427,
+    "assembled:enron": 120
+  },
+  "without_key_facts": 0
+}

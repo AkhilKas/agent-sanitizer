@@ -1,13 +1,14 @@
 {
   "source": "bipia",
-  "created_utc": "2026-11-22T19:48:20+00:00",
+  "created_utc": "2026-11-24T03:48:53+00:00",
   "seed": 42,
   "args": {
     "data_dir": "data",
     "seed": 42,
-    "max_per_source": 5000,
+    "max_per_source": 0,
     "max_payload_chars": 1500,
     "llmail_phases": [
+      "1",
       "2"
     ],
     "llmail_filter": "sent",

@@ -1,0 +1,27 @@
+{
+  "name": "sanitizer-sft-v2",
+  "comment": "Experiment (branch data-scaling-experiments), step 1: same inputs and settings as dataset.json, plus near-duplicate removal of payloads within each family (cutoff 0.6) and attacks drawn by family, then source, then string, so no single public dataset fills a family. Writes to data/final-v2; data/final is untouched.",
+  "payloads": [
+    "data/processed/*/payloads.jsonl",
+    "data/generated/**/payloads*.jsonl"
+  ],
+  "records": [
+    "data/generated/**/records*.jsonl"
+  ],
+  "sanitized": [
+    "data/generated/**/sanitized*.jsonl"
+  ],
+  "extra_samples": [],
+  "exclude_sources": [
+    "injecagent"
+  ],
+  "test_fraction": 0.15,
+  "val_fraction": 0.05,
+  "attack_ratio": 0.6,
+  "attacks_per_record": 1,
+  "max_payloads_per_source": 0,
+  "near_dup_threshold": 0.6,
+  "balance_sources": true,
+  "seed": 42,
+  "out_dir": "data/final-v2"
+}

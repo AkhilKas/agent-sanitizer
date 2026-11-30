@@ -1,0 +1,23 @@
+{
+  "source": "c4",
+  "created_utc": "2026-11-24T17:04:26+00:00",
+  "seed": 42,
+  "args": {
+    "data_dir": "data",
+    "seed": 42,
+    "max_per_source": 5000,
+    "max_payload_chars": 1500,
+    "max_seeds_per_type": 3000,
+    "llmail_phases": [
+      "2"
+    ],
+    "llmail_filter": "sent",
+    "hackaprompt_only_correct": true
+  },
+  "counts": {
+    "benign_seed/train/benign": 3000
+  },
+  "files": {
+    "data/processed/c4/seeds.jsonl": 3000
+  }
+}

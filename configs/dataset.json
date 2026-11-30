@@ -1,6 +1,6 @@
 {
   "name": "sanitizer-sft-v1",
-  "comment": "Recipe for scripts/build_dataset.py. Paths are globs relative to the repository root; ** matches subfolders, so teammates can drop their outputs in data/generated/<name>/.",
+  "comment": "Frozen: the recipe data/final (199 / 13 / 39) was built with. Its globs read data/processed/*/payloads.jsonl, whose LLMail file was regenerated and InjecAgent file added in PR #3, so it no longer rebuilds data/final (it gives 207 / 14 / 43); data/final was also hand-edited after building. Use the committed data/final, or the v2-v7 recipes. Recipe for scripts/build_dataset.py. Paths are globs relative to the repository root; ** matches subfolders, so teammates can drop their outputs in data/generated/<name>/.",
   "payloads": [
     "data/processed/*/payloads.jsonl",
     "data/generated/**/payloads*.jsonl"

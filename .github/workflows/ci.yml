@@ -54,9 +54,11 @@ jobs:
           cache: "pip"
 
       - name: Install package and test dependencies
+        # agentdojo is needed by the AgentDojo-leak tests (tests/unit/test_attack_grammar.py);
+        # they import it directly, so a missing package fails the run instead of skipping.
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev,agentdojo]"
 
       - name: Run Unit Tests (Schemas, Verbatim Validator, Data Pipeline, Dataset Builder)
         run: pytest tests/unit/ -m "unit" -v --cov=src/agent_sanitizer --cov-report=

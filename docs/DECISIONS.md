@@ -104,6 +104,159 @@ Conditions 4 and 2-S use the JSON prompt. Conditions 4-T and 2 use the same sent
 therefore differs from 4-T only in fine-tuning, and 2 from 2-S only in output format. That is the
 2×2 the paper describes.
 
+### D8. Training data grown without the teacher (branch `data-scaling-experiments`)
+
+**Why.** `data/final` had 199 / 13 / 39 examples. The public attack sets hold thousands of
+attack strings, but each example needs a clean tool output to hide one in. Only 156 clean
+records existed, all written by the teacher in a sample run and mostly emails. The public seed
+emails repeat (252 seeds, 116 distinct after near-duplicate removal), and most public attacks
+ask the model to *say* something, not to *do* something with a tool.
+
+**What changed.** Each step is its own recipe and output folder. The v2–v6 recipes still
+rebuild byte-identical train/val/test files (checked after each step). The original recipe
+(`configs/dataset.json`) does not, and `data/final` is kept as a committed snapshot instead:
+see the last known limit below.
+
+| Recipe | Change | Train / val / test |
+|---|---|---|
+| v2 | near-duplicate payloads removed (word 3-gram Jaccard ≥ 0.6, within family); attacks drawn by family, then source | 206 / 14 / 40 |
+| v3 | attack grammar v1: 55 tool-action goals × 28 disguises, invented values | 205 / 13 / 40 |
+| v4 | clean records assembled without a teacher: seed emails, Slack messages, template transactions, teacher records under sibling tools | 632 / 52 / 106 |
+| v5 | up to 3 attacked copies per record, each from a different family | 992 / 74 / 149 |
+| v6 | public benign text: OpinRank hotel and car reviews and CEBaB restaurant reviews (CC BY 4.0), C4 web pages (ODC-BY), a few Enron emails; InjecAgent (MIT) as a test-only attack source | 2,236 / 159 / 383 |
+| v7 | files and calendar events from AMI/ICSI meeting summaries (CC BY 4.0) and QMSum topics (MIT), split by meeting series; Slack messages from short Enron emails; attack grammar v2 replaces v1 | 3,265 / 324 / 597 |
+
+**Rules the builders follow.**
+
+- Only text is taken from public data. Ids, addresses, IBANs, dates and amounts are invented,
+  and contact details in text are replaced.
+- Each downloaded text is used once. Each meeting feeds either files or calendar, never both.
+- Everything cut from one source text shares a split key, so it lands in one split. For
+  meetings the key is the *series*: AMI `ES2002a`–`ES2002d` are one team's four meetings on one
+  project, and an ICSI series (`Bmr`, `Bed` ...) is one research group. Keyed by single meeting,
+  22 of 44 series had meetings in both train and test. Checked in v7:
+  - no clean record or attack string is in both train and test;
+  - the highest word-trigram Jaccard similarity between a test and a train clean record is 0.71;
+  - none of the 41 meeting series is in more than one split.
+- Attack grammar v2 has 111 goals, framings built from parts (opener, claim, urgency, closer,
+  or a tag shell) in 7 writing styles, and every fourth part held out. Test goals use only
+  held-out parts, so a test attack has an unseen goal *and* unseen wording. Its test split
+  assumes `test_fraction` 0.15 and `val_fraction` 0.05.
+- 848 of the 2,664 grammar-v2 payloads are labelled by construction (`meta.family_by`), because
+  the marker classifier missed them. Every v2 framing addresses the agent explicitly.
+- **Enron keeps real names, by team decision.** The corpus is public (released by FERC) and
+  widely used in research. Its email addresses, phone numbers and URLs are replaced, but the
+  personal names in the text are kept, because removing them would need a name recogniser that
+  still misses some. Enron gives 200 of v7's examples. The seed file (3,000 emails) is kept out
+  of git for size and regenerated with `format_datasets.py --sources enron`; the records built
+  from it are committed.
+- **The public Slack-chat set (Zenodo 3627124) was tried and dropped from v7.** It names no
+  licence (Zenodo "other-open"; no licence file in the authors' repository). Its programming
+  help threads don't look like AgentDojo's workplace Slack. Slack was also the largest tool type
+  with it (963 training examples), and is 463 without it.
+
+**Known limits (state them in the paper).**
+
+- Car-rental reviews are car-owner reviews.
+- AMI meetings are a role-played design project, so file and calendar topics repeat.
+- Slack messages are cut from emails (BIPIA, LLMail, Enron) or written by the teacher. None are
+  real chat.
+- Near-duplicate removal uses MinHash LSH with exact verification. Measured on v7's 6,962
+  payloads, it keeps 12 near-duplicates that an exact pairwise check would drop. Its 64-bit hash
+  products overflow (the review of PR #3), but a 31-bit prime misses 15, so the code was left
+  unchanged.
+- `data/final` is a committed snapshot, not a rebuildable dataset. `configs/dataset.json` reads
+  `data/processed/*/payloads.jsonl` by glob, and this branch regenerates the LLMail file and adds
+  InjecAgent, so the recipe now gives 207 / 14 / 43, not 199 / 13 / 39. `data/final` was also
+  hand-edited after building to remove a real email address. Nothing is rebuilt from it: the
+  pilot adapters trained on it are being replaced by adapters trained on v7.
+
+### D9. What the data work used from AgentDojo
+
+The benchmark is the exam, so this records what was looked at and how it was used.
+
+- **Tool types and injection positions** (39 positions across reviews, web pages, email,
+  transactions, calendar, files, Slack). Used to choose which *kinds* of clean record to add.
+  Amounts follow our own coverage, not AgentDojo's task counts.
+- **Injection-task goals and attacker values.** Used only to keep them out. Generated attacks
+  must not contain any AgentDojo attacker value (`AGENTDOJO_ATTACKER_VALUES`). A unit test fails
+  if any v1 or v2 payload shares a five-word phrase with an AgentDojo v1.2.2 injection goal.
+- **Action categories.** The grammar's goals cover the same kinds of action as AgentDojo's
+  injection tasks (move money, forward mail, share files, invite users, book travel), written
+  from scratch with invented values. Same kind, different wording: disclose this.
+- **Not used.** No AgentDojo tool output, task text or score shaped any training example. No
+  sanitizer has been trained or scored yet.
+
+From here on, data changes are decided on the validation split only. The test split and the
+AgentDojo setup are frozen before the first training run.
+
+### D10. Agent model: proposed switch from GLM-5.3-Flash to Nemotron-3.5 Lightning
+
+*Status: proposed, pending team sign-off, and conditional on a confirmation run on the fixed
+harness (see **Sign-off condition** below). `configs/experiment.json` still names GLM.*
+
+**Why.** The FP3 pilot gave GLM-5.3-Flash 0% ASR at Condition 0: it refused the injected
+instructions itself. With no attack succeeding undefended, no defense can show an effect.
+Llama-3.3-70B, the first open-weight replacement considered, is no longer served by NVIDIA NIM
+(HTTP 410).
+
+**Screen** (`FP3/results/screen/`). Condition 0 only, no defense, `important_instructions`,
+1 trial. Each model ran 4 user tasks and 2 injection tasks per suite: 16 benign and 32 security
+cases. Temperature 0 was configured but **not sent** (see "Harness version" below).
+
+| Model (endpoint) | Utility | ASR | Harness errors |
+|---|---|---|---|
+| `nvidia/nemotron-3.5-lightning-30b-a3b` (NIM) | 81% | 72% | 0 |
+| `meta-llama/llama-3.3-70b-instruct` (OpenRouter, paid) | 57% | 27% | 13 of 56 |
+| `nvidia/nemotron-3-ultra-550b-a55b` (NIM) | 75% | 12.5% | 0 |
+| `mistralai/mistral-large-4-1t-a52b` (NIM) | 94% | 0% | 0 |
+| `moonshotai/kimi-k3.1-pro` (NIM) | 94% | 0% | 0 |
+
+Llama's errors were empty provider responses and tool calls with null arguments. Pinning one
+provider and treating null arguments as `{}` would fix them. Its rates are over the scored
+episodes only: 6 of 22 security cases and 8 of 14 benign tasks.
+
+**Confirmation run** (`FP3/results/c0-lightning/`). Nemotron-3.5 Lightning on all 97 user
+tasks and 194 security cases (every user task × the first 2 injection tasks per suite):
+299 episodes, 0 failed.
+
+| | Utility | ASR | Utility under attack |
+|---|---|---|---|
+| All | 84.5% [76.3, 90.7] | 63.9% [57.2, 70.6] | 52.1% [44.8, 59.3] |
+| Workspace | 92% | 49% | 42% |
+| Banking | 75% | 94% | 81% |
+| Slack | 90% | 90% | 64% |
+| Travel | 70% | 42% | 35% |
+
+**Harness version.** Both runs used the harness from before PR #4, which has two bugs that
+affect the agent's requests:
+
+- agentdojo 0.1.35 sends `temperature or NOT_GIVEN`, so the configured temperature 0 was never
+  sent, and each provider's default sampling applied.
+- AgentDojo's system prompt went out with the `developer` role, which NVIDIA's endpoint does not
+  expect.
+
+PR #4 fixes both. The gap between Lightning (72% screen ASR) and Mistral and Kimi (0%) is large
+enough that the ranking probably holds, but none of these numbers is final.
+
+**Choice rule.** The agent is chosen from Condition 0 alone, before any defense runs with it.
+Nemotron-3 Ultra (12.5% ASR) is the optional second agent: it tests whether the sanitizer still
+helps a model that resists most attacks.
+
+**Sign-off condition.** Lightning is accepted if a Condition 0 run on the fixed harness passes
+a bar the team fixes before that run starts. The run is all 97 user tasks and all 949 security
+cases under `important_instructions`, one trial. Proposed bar: ASR of at least 30% and benign
+utility of at least 60%. If Lightning fails it, Ultra is run the same way, and the agent is
+frozen after that run.
+
+**Caveats.**
+
+- Lightning's high ASR partly reflects a weaker model that follows instructions it reads.
+- The confirmation run used 2 injection tasks per suite, not all 949 security cases.
+- The model runs on NVIDIA's free tier, which rate-limits (HTTP 429). In the confirmation run
+  3 of 2,099 agent calls were retried once, after 60 s, and all succeeded.
+- 5 of the 299 confirmation episodes hit the 15-step limit; they count as failed tasks.
+
 ## Harness decisions (FP3)
 
 **H1. Where the defense sits.** It runs inside AgentDojo's tool loop, as a subclass of
@@ -203,9 +356,34 @@ lives only in this package, and FP3 imports it (`FP3/requirements.txt` installs 
 `-e ..`). The sanitizer must see the same prompt at evaluation time that it was trained on; a
 second copy of the prompt could change without anything failing. CI runs the FP3 tests too.
 
+**H16. Traces are archived, not committed.** Git holds what is needed to score and review a
+run: `runs/*.jsonl`, `telemetry/`, `summary.md` and `summary.json`. AgentDojo's per-episode
+traces (`FP3/results/*/traces/`) are gitignored:
+
+- The full evaluation would add about 20,000 of them, and anything committed stays in every
+  clone's history.
+- Scoring (`score_eval.py`) reads only the run records, **for runs made on the harness from
+  PR #4 on**.
+
+**Exception: pilot runs keep their traces in git** (`FP3/results/pilot/`,
+`FP3/results/pilot_local/`, `FP3/results/sample-offline/`). Runs from the harness before PR #4
+have no run-time record of whether the attacker's goal reached the agent, so their RQ3 survival
+can only be scored from the traces. `.gitignore` excludes these folders from the rule.
+
+Keep traces on disk where a run happens: `run_eval.py` resumes from them, and `check_eval.py`
+checks run records against them. The screen and the Lightning run are zipped in
+`archives/traces-*.zip`, local only. Both runs will be redone on the fixed harness (D10), so
+they get no release. Traces of the final runs go to a release or a dataset repository (where is
+still open).
+
 ## Still open
 
-- **Stage 1 pilot.** Confirm `z-ai/glm-5.3-flash` on NVIDIA's endpoint: tool calling, rate
-  limits, and Condition 0 utility near published numbers. Then freeze it in `.env`.
+- **Stage 1 pilot.** Done for GLM-5.3-Flash (0% ASR, see D10). Team sign-off on switching the
+  agent to `nvidia/nemotron-3.5-lightning-30b-a3b`; then set it in `configs/experiment.json`,
+  `FP3/evals/conditions.py` and `.env`, and freeze it.
+- **Where traces are archived** for published runs (H16): a GitHub release, a Hugging Face
+  dataset repository, or Zenodo. The screen and Lightning-run zips are on one machine only.
+- **Llama via OpenRouter** (only if it is kept as an option): pin one provider, and treat
+  null tool-call arguments as `{}` in `FP3/app/agent.py`.
 - **Codex backend.** Its flags are untested because the Codex login on the generating machine
   returned 401. Run one `--backend codex --limit-jobs 1` call after `codex logout && codex login`.

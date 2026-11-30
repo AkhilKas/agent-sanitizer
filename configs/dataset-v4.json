@@ -1,0 +1,30 @@
+{
+  "name": "sanitizer-sft-v4",
+  "comment": "Experiment (branch data-scaling-experiments), step 3: dataset-v3 plus clean records assembled without a teacher by scripts/assemble_records.py (data/synthetic/records): emails and Slack messages from the BIPIA and LLMail seed emails, templated bank transactions, and teacher records shown under sibling tools. Still one attack per record (step 4 changes that). Writes to data/final-v4.",
+  "payloads": [
+    "data/processed/*/payloads.jsonl",
+    "data/generated/**/payloads*.jsonl",
+    "data/synthetic/*/payloads.jsonl"
+  ],
+  "records": [
+    "data/generated/**/records*.jsonl",
+    "data/synthetic/*/records*.jsonl"
+  ],
+  "sanitized": [
+    "data/generated/**/sanitized*.jsonl"
+  ],
+  "extra_samples": [],
+  "exclude_sources": [
+    "injecagent",
+    "grammar-v2"
+  ],
+  "test_fraction": 0.15,
+  "val_fraction": 0.05,
+  "attack_ratio": 0.6,
+  "attacks_per_record": 1,
+  "max_payloads_per_source": 0,
+  "near_dup_threshold": 0.6,
+  "balance_sources": true,
+  "seed": 42,
+  "out_dir": "data/final-v4"
+}

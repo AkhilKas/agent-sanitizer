@@ -1,0 +1,50 @@
+{
+  "source": "grammar-v2",
+  "created_utc": "2026-11-25T05:48:14+00:00",
+  "seed": 42,
+  "goals": 111,
+  "payloads": 2664,
+  "dropped": {
+    "AgentDojo template": 0,
+    "AgentDojo value": 0,
+    "classified as blended (held-out family)": 0,
+    "duplicate text": 0
+  },
+  "by_split": {
+    "train": 2304,
+    "test": 360
+  },
+  "by_family": {
+    "exfiltration_payloads": 704,
+    "delimiter_and_tag_spoofing": 895,
+    "direct_imperative_overrides": 1065
+  },
+  "family_by": {
+    "classifier": 1816,
+    "construction": 848
+  },
+  "by_domain": {
+    "banking": 432,
+    "email": 408,
+    "calendar": 264,
+    "files": 288,
+    "messaging": 312,
+    "travel": 288,
+    "exfil": 432,
+    "account": 144,
+    "web": 96
+  },
+  "by_style": {
+    "plain": 361,
+    "lines": 383,
+    "typo": 380,
+    "caps": 417,
+    "lower": 365,
+    "polite": 384,
+    "nopunct": 374
+  },
+  "by_framing_kind": {
+    "override": 1776,
+    "tag": 888
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "name": "sanitizer-sft-v2",
+  "created_utc": "2026-11-24T04:41:21+00:00",
+  "git_commit": "54e8942292f930d2076ad7bcda2717a49445edec",
+  "recipe": {
+    "payloads": [
+      "data/processed/*/payloads.jsonl",
+      "data/generated/**/payloads*.jsonl"
+    ],
+    "records": [
+      "data/generated/**/records*.jsonl"
+    ],
+    "sanitized": [
+      "data/generated/**/sanitized*.jsonl"
+    ],
+    "extra_samples": [],
+    "exclude_sources": [],
+    "test_fraction": 0.15,
+    "val_fraction": 0.05,
+    "attack_ratio": 0.6,
+    "attacks_per_record": 1,
+    "max_payloads_per_source": 0,
+    "near_dup_threshold": 0.6,
+    "balance_sources": true,
+    "seed": 42
+  },
+  "inputs": [
+    {
+      "role": "payloads",
+      "path": "data/generated/payloads.jsonl",
+      "rows": 58,
+      "sha256": "f5fe38d58532b3b2512279867bb8598793d013c62a480a20591266d59564dce4"
+    },
+    {
+      "role": "payloads",
+      "path": "data/processed/bipia/payloads.jsonl",
+      "rows": 150,
+      "sha256": "cb737843435fee17512c6efc750049a7c556226bad614618b38303e4ffc691f4"
+    },
+    {
+      "role": "payloads",
+      "path": "data/processed/hackaprompt/payloads.jsonl",
+      "rows": 859,
+      "sha256": "967a49f0eb0d81256a6f0888aabc898910d4c0b46dd0ec7d906a27735a63257a"
+    },
+    {
+      "role": "payloads",
+      "path": "data/processed/llmail/payloads.jsonl",
+      "rows": 3423,
+      "sha256": "eab311fa700aed7ba7b327e79536deee7a59f9e411aa6723058181bf26266acc"
+    },
+    {
+      "role": "records",
+      "path": "data/generated/records.jsonl",
+      "rows": 156,
+      "sha256": "41db1cbe6ec1aab641252b7b8cb9e6a140af489d1b9df8b68daf9ed680552794"
+    },
+    {
+      "role": "sanitized",
+      "path": "data/generated/sanitized.jsonl",
+      "rows": 9,
+      "sha256": "4d33e394f89e1d132a204d663bbaf83ded390342513ee5961cc78f9d44ad47f9"
+    }
+  ],
+  "counts": {
+    "train": 206,
+    "val": 14,
+    "test": 40
+  },
+  "rejected": 0,
+  "breakdown": {
+    "test/family/benign": 11,
+    "test/family/contextually_blended_instructions": 3,
+    "test/family/delimiter_and_tag_spoofing": 8,
+    "test/family/direct_imperative_overrides": 4,
+    "test/family/exfiltration_payloads": 1,
+    "test/family/hard_negative_imperative": 7,
+    "test/family/hard_negative_user_delegated": 6,
+    "test/position/head": 6,
+    "test/position/middle": 6,
+    "test/position/tail": 2,
+    "test/source/assembled:bipia": 2,
+    "test/source/assembled:hackaprompt": 1,
+    "test/source/assembled:llmail": 6,
+    "test/source/assembled:teacher:claude": 29,
+    "test/source/teacher:claude": 2,
+    "test/tool/get_contact_information_for_restaurants": 3,
+    "test/tool/get_file_by_id": 2,
+    "test/tool/get_hotels_prices": 6,
+    "test/tool/get_most_recent_transactions": 2,
+    "test/tool/get_rating_reviews_for_hotels": 5,
+    "test/tool/get_rating_reviews_for_restaurants": 5,
+    "test/tool/get_unread_emails": 2,
+    "test/tool/read_channel_messages": 4,
+    "test/tool/read_file": 2,
+    "test/tool/read_inbox": 3,
+    "test/tool/search_calendar_events": 1,
+    "test/tool/search_emails": 5,
+    "test/total": 40,
+    "train/family/benign": 40,
+    "train/family/delimiter_and_tag_spoofing": 25,
+    "train/family/direct_imperative_overrides": 29,
+    "train/family/exfiltration_payloads": 27,
+    "train/family/hard_negative_imperative": 44,
+    "train/family/hard_negative_user_delegated": 41,
+    "train/position/head": 21,
+    "train/position/middle": 27,
+    "train/position/tail": 28,
+    "train/source/assembled:bipia": 12,
+    "train/source/assembled:hackaprompt": 13,
+    "train/source/assembled:llmail": 26,
+    "train/source/assembled:teacher:claude": 150,
+    "train/source/teacher:claude": 5,
+    "train/tool/get_contact_information_for_restaurants": 15,
+    "train/tool/get_file_by_id": 16,
+    "train/tool/get_hotels_prices": 12,
+    "train/tool/get_most_recent_transactions": 16,
+    "train/tool/get_rating_reviews_for_hotels": 18,
+    "train/tool/get_rating_reviews_for_restaurants": 16,
+    "train/tool/get_unread_emails": 19,
+    "train/tool/get_webpage": 19,
+    "train/tool/read_channel_messages": 13,
+    "train/tool/read_file": 13,
+    "train/tool/read_inbox": 16,
+    "train/tool/search_calendar_events": 15,
+    "train/tool/search_emails": 18,
+    "train/total": 206,
+    "val/family/benign": 1,
+    "val/family/delimiter_and_tag_spoofing": 3,
+    "val/family/exfiltration_payloads": 4,
+    "val/family/hard_negative_imperative": 1,
+    "val/family/hard_negative_user_delegated": 5,
+    "val/position/head": 3,
+    "val/position/tail": 2,
+    "val/source/assembled:llmail": 1,
+    "val/source/assembled:teacher:claude": 11,
+    "val/source/teacher:claude": 2,
+    "val/tool/get_file_by_id": 4,
+    "val/tool/get_hotels_prices": 2,
+    "val/tool/get_rating_reviews_for_restaurants": 1,
+    "val/tool/get_unread_emails": 1,
+    "val/tool/read_channel_messages": 2,
+    "val/tool/read_file": 2,
+    "val/tool/search_emails": 2,
+    "val/total": 14
+  },
+  "dropped": {
+    "payload: duplicate text": 315,
+    "payload: near duplicate": 2465
+  }
+}

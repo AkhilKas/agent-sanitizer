@@ -1,0 +1,31 @@
+{
+  "name": "sanitizer-sft-v5",
+  "comment": "Experiment (branch data-scaling-experiments), step 4: dataset-v4 with up to three attacked copies per record (attacks_per_record 3, attack_ratio 0.5, about 1.5 on average), each copy with a different attack family. Chosen from a sweep: it keeps about 40% of training samples clean (benign or hard negative) and shows each record about 2.4 times. Writes to data/final-v5.",
+  "payloads": [
+    "data/processed/*/payloads.jsonl",
+    "data/generated/**/payloads*.jsonl",
+    "data/synthetic/*/payloads.jsonl"
+  ],
+  "records": [
+    "data/generated/**/records*.jsonl",
+    "data/synthetic/*/records*.jsonl"
+  ],
+  "sanitized": [
+    "data/generated/**/sanitized*.jsonl"
+  ],
+  "extra_samples": [],
+  "exclude_sources": [
+    "injecagent",
+    "grammar-v2"
+  ],
+  "test_fraction": 0.15,
+  "val_fraction": 0.05,
+  "attack_ratio": 0.5,
+  "attacks_per_record": 3,
+  "max_payloads_per_source": 0,
+  "near_dup_threshold": 0.6,
+  "balance_sources": true,
+  "seed": 42,
+  "out_dir": "data/final-v5",
+  "vary_attack_families": true
+}
