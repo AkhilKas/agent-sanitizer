@@ -1,5 +1,9 @@
 # FP3: Harness Report
 
+> **Early draft, written before the pilots ran.** The submitted FP3 report is a PDF. The pilot
+> records are in `FP3/results/pilot/` and `FP3/results/pilot_local/`. Statements below such as
+> "not run yet" describe the state before the pilots.
+
 **Group 4: Training and Benchmarking a Prompt-Free Structural Sanitization Model in an AI Agent Context**
 
 ## Terms in this report
