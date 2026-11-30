@@ -478,16 +478,13 @@ def enron(ctx: AdapterContext) -> Iterator[StandardRecord]:
 AMI_URL = "https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip"
 ICSI_URL = "https://groups.inf.ed.ac.uk/ami/ICSICorpusAnnotations/ICSI_plus_NXT.zip"
 QMSUM_URL = "https://github.com/Yale-LILY/QMSum/archive/refs/heads/main.zip"
-SLACK_CHATS_URL = (
-    "https://zenodo.org/api/records/3627124/files/preethac/"
-    "Software-related-Slack-Chats-with-Disentangled-Conversations-v1.0.0.zip/content"
-)
 
 
 @adapter("meetings")
 def meetings(ctx: AdapterContext) -> Iterator[StandardRecord]:
     """AMI and ICSI meetings (CC BY 4.0) with QMSum's topics (MIT). Two seed types, both keyed
-    by the meeting id so one meeting never lands in two splits:
+    by the meeting's series (``ES2002`` for ``ES2002a`` to ``ES2002d``, one team's project), so a
+    project never lands in two splits:
 
     * ``meeting_notes``: the human-written abstractive summary (summary, action items,
       decisions, open issues) rendered as plain-text notes;
@@ -502,6 +499,7 @@ def meetings(ctx: AdapterContext) -> Iterator[StandardRecord]:
         render_meeting_notes,
         topic_answers,
     )
+    from agent_sanitizer.data.record_assembler import meeting_split_key
 
     for url, license_ in ((AMI_URL, "CC BY 4.0 (AMI)"), (ICSI_URL, "CC BY 4.0 (ICSI)")):
         zf = zipfile.ZipFile(download(url, ctx.raw_dir))
@@ -516,7 +514,7 @@ def meetings(ctx: AdapterContext) -> Iterator[StandardRecord]:
                     "meetings", "meeting_notes", meeting, text,
                     {"meeting": meeting, "content": text}, license_, url,
                 )  # fmt: skip
-                rec.meta["split_key"] = f"meeting:{meeting}"
+                rec.meta["split_key"] = meeting_split_key(meeting)
                 yield rec
 
     zf = zipfile.ZipFile(download(QMSUM_URL, ctx.raw_dir))
@@ -535,43 +533,8 @@ def meetings(ctx: AdapterContext) -> Iterator[StandardRecord]:
                 "meetings", "meeting_topic", f"{meeting}-{k}", item["answer"],
                 {"meeting": meeting, **item}, "MIT (QMSum); CC BY 4.0 (AMI/ICSI)", QMSUM_URL,
             )  # fmt: skip
-            rec.meta["split_key"] = f"meeting:{meeting}"
+            rec.meta["split_key"] = meeting_split_key(meeting)
             yield rec
-
-
-@adapter("slack-chats")
-def slack_chats(ctx: AdapterContext) -> Iterator[StandardRecord]:
-    """Software-related Slack Chats with Disentangled Conversations (Chatterjee et al., MSR 2020;
-    Zenodo 3627124, "other-open"; user names already pseudonymised). Public programming help
-    channels. At most one message per conversation, prose only (no code, links or mentions)."""
-    import xml.etree.ElementTree as ET
-    import zipfile
-
-    from agent_sanitizer.data.public_text import clean_chat_message
-
-    zf = zipfile.ZipFile(download(SLACK_CHATS_URL, ctx.raw_dir))
-    by_conversation: dict[str, list[str]] = {}
-    for name in sorted(n for n in zf.namelist() if n.endswith(".xml") and "/data/" in n):
-        channel = name.rsplit("/", 1)[-1].removeprefix("merged-").removesuffix(".xml")
-        year = name.split("/")[-2]
-        for msg in ET.fromstring(zf.read(name)).iter("message"):
-            text = clean_chat_message(msg.findtext("text") or "")
-            if text:
-                key = f"{channel}:{year}:{msg.get('conversation_id')}"
-                by_conversation.setdefault(key, []).append(text)
-    picks = {}
-    for key in sorted(by_conversation):
-        texts = by_conversation[key]
-        picks[key] = texts[ctx.rng.randrange(len(texts))]
-    for key in _sample(list(picks), ctx):
-        text = picks[key]
-        rec = seed_record(
-            "slack-chats", "chat_message", stable_id(key), text,
-            {"body": text, "channel": key.split(":")[0]}, "other-open (Zenodo 3627124)",
-            SLACK_CHATS_URL,
-        )  # fmt: skip
-        rec.meta["split_key"] = f"slack-conversation:{key}"
-        yield rec
 
 
 @adapter("injecagent")

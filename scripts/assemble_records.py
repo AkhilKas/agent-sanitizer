@@ -29,7 +29,6 @@ from agent_sanitizer.data.record_assembler import (
     distinct_seeds,
     emails_from_seeds,
     files_from_meetings,
-    messages_from_chats,
     messages_from_seeds,
     messages_from_short_emails,
     reviews_from_seeds,
@@ -41,8 +40,11 @@ from agent_sanitizer.data.standard_format import read_jsonl, write_jsonl
 
 SEED_EMAIL_PARTS = ("email", "message", "transaction", "alias")
 PUBLIC_PARTS = ("hotel", "restaurant", "car", "webpage", "enron")
-# Step 6 (v7): real meeting summaries and topics (files, calendar) and real chat (Slack).
-MEETING_CHAT_PARTS = ("files", "calendar", "chat", "enron_slack")
+# Step 6 (v7): real meeting summaries and topics (files, calendar) and short emails as Slack
+# messages. The public Slack-chat set was tried and dropped: it names no licence, its programming
+# help threads do not look like AgentDojo's workplace Slack, and Slack was already the largest
+# tool type (docs/DECISIONS.md D8).
+MEETING_CHAT_PARTS = ("files", "calendar", "enron_slack")
 
 
 def enron_emails(all_seeds: list[dict], n: int, seed: int) -> list:
@@ -78,7 +80,7 @@ def main(argv: list[str] | None = None) -> None:
         choices=[*SEED_EMAIL_PARTS, *PUBLIC_PARTS, *MEETING_CHAT_PARTS],
         help="which builders to run (default: the step-3 set; public-text parts: "
         + ", ".join(PUBLIC_PARTS)
-        + "; meeting and chat parts: "
+        + "; meeting and short-email parts: "
         + ", ".join(MEETING_CHAT_PARTS)
         + ")",
     )
@@ -87,7 +89,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--car-reviews", type=int, default=80)
     parser.add_argument("--webpages", type=int, default=180)
     parser.add_argument("--enron-emails", type=int, default=80)
-    parser.add_argument("--chat-messages", type=int, default=250, help="Slack chat records")
     parser.add_argument("--enron-messages", type=int, default=120, help="short-email Slack records")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
@@ -119,7 +120,6 @@ def main(argv: list[str] | None = None) -> None:
         "enron": lambda: enron_emails(all_seeds, args.enron_emails, args.seed),
         "files": lambda: files_from_meetings(all_seeds, seed=args.seed),
         "calendar": lambda: calendar_from_meetings(all_seeds, seed=args.seed),
-        "chat": lambda: messages_from_chats(all_seeds, args.chat_messages, seed=args.seed),
         "enron_slack": lambda: enron_messages(
             all_seeds, args.enron_messages, args.enron_emails, args.seed
         ),

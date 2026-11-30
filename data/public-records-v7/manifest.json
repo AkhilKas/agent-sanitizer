@@ -1,10 +1,9 @@
 {
-  "created_utc": "2026-11-25T05:40:01+00:00",
+  "created_utc": "2026-11-30T21:59:55+00:00",
   "seed": 42,
   "parts": [
     "files",
     "calendar",
-    "chat",
     "enron_slack"
   ],
   "inputs": {
@@ -18,35 +17,32 @@
       "meeting_notes": 203,
       "meeting_topic": 495,
       "hotel_review": 3000,
-      "car_review": 3000,
-      "chat_message": 3000
+      "car_review": 3000
     }
   },
-  "records": 797,
+  "records": 547,
   "by_kind": {
     "files": 193,
     "calendar": 234,
-    "chat": 250,
     "enron_slack": 120
   },
   "by_tool": {
     "get_day_calendar_events": 117,
     "get_file_by_id": 39,
     "list_files": 39,
-    "read_channel_messages": 185,
+    "read_channel_messages": 60,
     "read_file": 38,
-    "read_inbox": 185,
+    "read_inbox": 60,
     "search_calendar_events": 117,
     "search_files": 38,
     "search_files_by_filename": 39
   },
   "by_family": {
-    "benign": 745,
-    "hard_negative_imperative": 52
+    "benign": 498,
+    "hard_negative_imperative": 49
   },
   "by_source": {
     "assembled:meetings": 427,
-    "assembled:slack-chats": 250,
     "assembled:enron": 120
   },
   "without_key_facts": 0

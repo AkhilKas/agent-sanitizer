@@ -155,7 +155,6 @@ def test_webpages_become_get_webpage_records() -> None:
 # --------------------------------------------------------------------------------------------
 
 from agent_sanitizer.data.public_text import (  # noqa: E402
-    clean_chat_message,
     parse_abssumm,
     render_meeting_notes,
     topic_answers,
@@ -164,7 +163,6 @@ from agent_sanitizer.data.record_assembler import (  # noqa: E402
     calendar_from_meetings,
     files_from_meetings,
     meeting_role,
-    messages_from_chats,
     messages_from_short_emails,
 )
 
@@ -196,15 +194,6 @@ def test_topic_answers_never_reuse_an_answer() -> None:
     }
     out = topic_answers(meeting)
     assert [x["answer"] for x in out] == ["A1."]
-
-
-def test_clean_chat_message_drops_code_links_and_mentions() -> None:
-    ok = "Is it possible to switch between conda and virtualenv for one project?"
-    assert clean_chat_message(ok) == ok
-    assert clean_chat_message("use `pip install x` and then run it again please") is None
-    assert clean_chat_message("<@U123> did you try restarting the server again?") is None
-    assert clean_chat_message("see https://github.com/foo/bar for the full example code") is None
-    assert clean_chat_message("too short") is None
 
 
 def _meeting_seeds(n: int) -> list[dict]:
@@ -244,23 +233,20 @@ def test_each_meeting_feeds_files_or_calendar_never_both() -> None:
         assert all(f in host or f == r.fields.get("title") for f in r.meta["key_facts"])
     for r in events:
         assert len(set(r.fields["participants"])) == len(r.fields["participants"]) >= 2
-    assert all(meeting_role(k.split(":", 1)[1]) == "files" for k in file_meetings)
+    # every meeting feeds one record type, and its whole series shares one split key
+    assert all(meeting_role(r.id.split(":")[2]) == "files" for r in files)
+    assert all(k.startswith("meeting-series:") for k in file_meetings | event_meetings)
 
 
-def test_chat_and_short_email_messages() -> None:
-    chats = [
-        {"id": f"slack-chats:seed:chat_message-{i}", "source": "slack-chats",
-         "text": f"Has anyone tried version {i} of the formatter with the new build tool yet?",
-         "fields": {"body": "x", "channel": "pythondev-help"},
-         "meta": {"seed_type": "chat_message", "split_key": f"slack-conversation:{i}"}}
-        for i in range(5)
-    ]  # fmt: skip
-    for c in chats:
-        c["fields"]["body"] = c["text"]
-    msgs = messages_from_chats(chats, n=10)
-    assert msgs and all(r.meta["key_facts"] for r in msgs)
-    channel = [r for r in msgs if r.meta["tool_name"] == "read_channel_messages"]
-    assert all(r.fields["recipient"] == "pythondev-help" for r in channel)
+def test_meeting_series() -> None:
+    from agent_sanitizer.data.record_assembler import meeting_series
+
+    assert meeting_series("ES2002a") == meeting_series("ES2002d") == "ES2002"
+    assert meeting_series("Bmr001") == meeting_series("Bmr027") == "Bmr"
+    assert meeting_series("IB4003") == meeting_series("IB4011") == "IB4"
+
+
+def test_short_email_messages() -> None:
     emails = [
         {"id": "enron:seed:email-1", "source": "enron", "text": "",
          "fields": {"body": "Chris,\n\nCan you send me the Q3 numbers before Friday? Thanks.\n\nVince"}},

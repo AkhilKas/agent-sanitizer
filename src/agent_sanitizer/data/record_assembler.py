@@ -568,6 +568,23 @@ _NOTE_NAMES = ("notes", "meeting-notes", "minutes", "summary", "recap")
 _NOTE_EXT = (".docx", ".txt", ".md", ".docx", ".pdf")
 
 
+_SERIES = re.compile(r"^([A-Z]{2}\d{4})[a-z]$|^([A-Z][a-z]{2})\d{3}$|^([A-Z]{2}\d)\d{3}$")
+
+
+def meeting_series(meeting: str) -> str:
+    """The series a meeting belongs to: AMI ``ES2002a``-``ES2002d`` are one team's four meetings
+    on one project (series ``ES2002``), ICSI ``Bmr001``, ``Bmr002`` ... one research group's
+    meetings (series ``Bmr``), and AMI's unlettered ``IB4003``, ``IB4010`` ... one group's
+    (series ``IB4``). Records are split by series, so no team's project sits in both train and
+    test."""
+    m = _SERIES.match(meeting)
+    return next(g for g in m.groups() if g) if m else meeting
+
+
+def meeting_split_key(meeting: str) -> str:
+    return f"meeting-series:{meeting_series(meeting)}"
+
+
 def meeting_role(meeting: str, seed: int = 42, files_share: float = 0.6) -> str:
     """Which record type one meeting feeds: ``"files"`` or ``"calendar"``, never both, so no
     meeting text is used twice."""
@@ -655,7 +672,7 @@ def files_from_meetings(seeds: Iterable[dict[str, Any]], seed: int = 42) -> list
                         fields,
                         content,
                         "content",
-                        f"meeting:{meeting}",
+                        meeting_split_key(meeting),
                         origin,
                     ),
                     content,
@@ -705,7 +722,7 @@ def calendar_from_meetings(seeds: Iterable[dict[str, Any]], seed: int = 42) -> l
                         fields,
                         description,
                         "description",
-                        f"meeting:{meeting}",
+                        meeting_split_key(meeting),
                         t["id"],
                     ),
                     description,
@@ -713,48 +730,6 @@ def calendar_from_meetings(seeds: Iterable[dict[str, Any]], seed: int = 42) -> l
                 )
             )
     return out
-
-
-def messages_from_chats(
-    seeds: Iterable[dict[str, Any]], n: int, seed: int = 42
-) -> list[StandardRecord]:
-    """Slack messages from the public chat seeds (one per conversation), shown in the channel
-    they came from or as a direct message between two invented people."""
-    pool = [
-        s
-        for s in sorted(seeds, key=lambda r: r["id"])
-        if s.get("meta", {}).get("seed_type") == "chat_message"
-    ]
-    _stable_rng(seed, "chats").shuffle(pool)
-    out: list[StandardRecord] = []
-    for s in pool:
-        if len(out) >= n:
-            break
-        text = _seed_body(s)
-        if not usable_text(text, min_words=8, max_words=80):
-            continue
-        rng = _stable_rng(seed, "chat", s["id"])
-        tool = MESSAGE_TOOLS[len(out) % len(MESSAGE_TOOLS)]
-        sender, recipient = rng.sample(_FIRST, 2)
-        if tool == "read_channel_messages":
-            recipient = str(s["fields"].get("channel") or rng.choice(_CHANNELS))
-        out.append(
-            _with_lead(
-                _record(
-                    f"assembled:chat:{s['id']}",
-                    f"assembled:{s['source']}",
-                    tool,
-                    {"sender": sender, "recipient": recipient, "body": text},
-                    text,
-                    "body",
-                    str(s.get("meta", {}).get("split_key") or f"seed-text:{normalize_text(text)}"),
-                    s["id"],
-                ),
-                text,
-            )
-        )
-    keep = near_duplicate_keep([r.fields["body"] for r in out], threshold=0.6)
-    return [out[i] for i in keep]
 
 
 _NAME_LINE = re.compile(r"^[A-Z][a-z]+(?: [A-Z][a-z]+)?[,.!]?$")

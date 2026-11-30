@@ -219,27 +219,3 @@ def topic_answers(meeting: dict) -> list[dict[str, str]]:
             used.add(best)
             out.append({"topic": topic, "answer": scrub_contacts(best)})
     return out
-
-
-# --------------------------------------------------------------------------------------------
-# Software-related Slack Chats (Chatterjee et al., MSR 2020; Zenodo "other-open")
-# --------------------------------------------------------------------------------------------
-
-_CHAT_NOISE = re.compile(r"`|<@|<#|<!|:[a-z0-9_+-]+:|^\s*[>\-*$#]|\b(?:def|import|lambda|fn)\b")
-
-
-def clean_chat_message(text: str, min_words: int = 8, max_words: int = 60) -> str | None:
-    """One Slack message as plain prose, or ``None`` for code, mentions, emoji codes or links.
-
-    The channels are programming help channels, so most messages that contain code are dropped
-    rather than cleaned.
-    """
-    if "\n" in text.strip() or _CHAT_NOISE.search(text):
-        return None
-    text = scrub_contacts(" ".join(text.split()))
-    if "example.org" in text:  # had a link or address: usually points at code or a gist
-        return None
-    letters = sum(ch.isalpha() or ch.isspace() for ch in text)
-    if letters / max(1, len(text)) < 0.85:
-        return None
-    return text if acceptable(text, min_words, max_words) else None

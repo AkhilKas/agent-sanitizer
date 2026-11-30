@@ -47,11 +47,11 @@ wandb/
 # Local change log (not tracked)
 CHANGED.md
 
-# Public seed texts kept out of git (regenerate with scripts/format_datasets.py):
-# Enron emails name real people; the Slack chat dataset has no explicit licence ("other-open").
-# The records built from them (data/public-records*/) are committed.
+# The Enron seed file (3,000 cleaned emails) is kept out of git for size; regenerate it with
+# `python scripts/format_datasets.py --sources enron`. The records built from it
+# (data/public-records*/) are committed. Their text keeps the original personal names, by team
+# decision (public FERC corpus); addresses, phone numbers and URLs are replaced. See D8.
 data/processed/enron/seeds.jsonl
-data/processed/slack-chats/seeds.jsonl
 
 # AgentDojo traces (one JSON per episode) stay out of git: the harness needs them on disk to
 # resume runs and for check_eval.py, but scoring reads only runs/*.jsonl. Archive them as zips

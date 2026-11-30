@@ -112,8 +112,10 @@ records existed, all written by the teacher in a sample run and mostly emails. T
 emails repeat (252 seeds, 116 distinct after near-duplicate removal), and most public attacks
 ask the model to *say* something, not to *do* something with a tool.
 
-**What changed.** Each step is its own recipe and output folder. Every earlier recipe still
-rebuilds byte-identical train/val/test files (checked after each step).
+**What changed.** Each step is its own recipe and output folder. The v2–v6 recipes still
+rebuild byte-identical train/val/test files (checked after each step). The original recipe
+(`configs/dataset.json`) does not, and `data/final` is kept as a committed snapshot instead:
+see the last known limit below.
 
 | Recipe | Change | Train / val / test |
 |---|---|---|
@@ -122,34 +124,52 @@ rebuilds byte-identical train/val/test files (checked after each step).
 | v4 | clean records assembled without a teacher: seed emails, Slack messages, template transactions, teacher records under sibling tools | 632 / 52 / 106 |
 | v5 | up to 3 attacked copies per record, each from a different family | 992 / 74 / 149 |
 | v6 | public benign text: OpinRank hotel and car reviews and CEBaB restaurant reviews (CC BY 4.0), C4 web pages (ODC-BY), a few Enron emails; InjecAgent (MIT) as a test-only attack source | 2,236 / 159 / 383 |
-| v7 | files and calendar events from AMI/ICSI meeting summaries (CC BY 4.0) and QMSum topics (MIT); Slack messages from public Slack chats (Zenodo 3627124) and short Enron emails; attack grammar v2 replaces v1 | 3,830 / 235 / 720 |
+| v7 | files and calendar events from AMI/ICSI meeting summaries (CC BY 4.0) and QMSum topics (MIT), split by meeting series; Slack messages from short Enron emails; attack grammar v2 replaces v1 | 3,265 / 324 / 597 |
 
 **Rules the builders follow.**
 
 - Only text is taken from public data. Ids, addresses, IBANs, dates and amounts are invented,
   and contact details in text are replaced.
-- Each downloaded text is used once. Each meeting feeds either files or calendar, never both,
-  and each Slack conversation gives one message.
-- Everything cut from one source text, meeting or conversation shares a split key, so it lands
-  in one split. Checked in v7: no clean record or attack string in both train and test, and no
-  test record near-identical (≥ 0.8) to a train record.
+- Each downloaded text is used once. Each meeting feeds either files or calendar, never both.
+- Everything cut from one source text shares a split key, so it lands in one split. For
+  meetings the key is the *series*: AMI `ES2002a`–`ES2002d` are one team's four meetings on one
+  project, and an ICSI series (`Bmr`, `Bed` ...) is one research group. Keyed by single meeting,
+  22 of 44 series had meetings in both train and test. Checked in v7:
+  - no clean record or attack string is in both train and test;
+  - the highest word-trigram Jaccard similarity between a test and a train clean record is 0.71;
+  - none of the 41 meeting series is in more than one split.
 - Attack grammar v2 has 111 goals, framings built from parts (opener, claim, urgency, closer,
   or a tag shell) in 7 writing styles, and every fourth part held out. Test goals use only
   held-out parts, so a test attack has an unseen goal *and* unseen wording. Its test split
   assumes `test_fraction` 0.15 and `val_fraction` 0.05.
 - 848 of the 2,664 grammar-v2 payloads are labelled by construction (`meta.family_by`), because
   the marker classifier missed them. Every v2 framing addresses the agent explicitly.
-- The Enron and Slack-chat seed files are not committed (real names; no explicit licence). The
-  records built from them are.
+- **Enron keeps real names, by team decision.** The corpus is public (released by FERC) and
+  widely used in research. Its email addresses, phone numbers and URLs are replaced, but the
+  personal names in the text are kept, because removing them would need a name recogniser that
+  still misses some. Enron gives 200 of v7's examples. The seed file (3,000 emails) is kept out
+  of git for size and regenerated with `format_datasets.py --sources enron`; the records built
+  from it are committed.
+- **The public Slack-chat set (Zenodo 3627124) was tried and dropped from v7.** It names no
+  licence (Zenodo "other-open"; no licence file in the authors' repository). Its programming
+  help threads don't look like AgentDojo's workplace Slack. Slack was also the largest tool type
+  with it (963 training examples), and is 463 without it.
 
 **Known limits (state them in the paper).**
 
 - Car-rental reviews are car-owner reviews.
 - AMI meetings are a role-played design project, so file and calendar topics repeat.
-- Slack chats come from programming help channels.
-- Slack is the largest tool type in v7, with 963 training examples.
-- `data/final` cannot be rebuilt exactly: it was hand-edited after building to remove a real
-  email address, which shifted split hashes. The code reproduces the original builder's output.
+- Slack messages are cut from emails (BIPIA, LLMail, Enron) or written by the teacher. None are
+  real chat.
+- Near-duplicate removal uses MinHash LSH with exact verification. Measured on v7's 6,962
+  payloads, it keeps 12 near-duplicates that an exact pairwise check would drop. Its 64-bit hash
+  products overflow (the review of PR #3), but a 31-bit prime misses 15, so the code was left
+  unchanged.
+- `data/final` is a committed snapshot, not a rebuildable dataset. `configs/dataset.json` reads
+  `data/processed/*/payloads.jsonl` by glob, and this branch regenerates the LLMail file and adds
+  InjecAgent, so the recipe now gives 207 / 14 / 43, not 199 / 13 / 39. `data/final` was also
+  hand-edited after building to remove a real email address. Nothing is rebuilt from it: the
+  pilot adapters trained on it are being replaced by adapters trained on v7.
 
 ### D9. What the data work used from AgentDojo
 
