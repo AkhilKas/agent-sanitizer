@@ -10,7 +10,7 @@ Each source is one adapter function registered with ``@adapter("name")``. An ada
     data/quarantine/<source>.jsonl                anything that must never reach training
     data/processed/<source>/manifest.json         counts, filters, licenses, timestamp
 
-Quarantine rules (FP1/FP2 + docs/Agentic Sanitizer Fine-Tuning Datasets.pdf):
+Quarantine rules (FP1/FP2 + docs/deliverables/Agentic Sanitizer Fine-Tuning Datasets.pdf):
   * test splits are never downloaded (BIPIA text_attack_test.json, email/test.jsonl);
   * attack strings with no explicit agent-directed marker go to quarantine, because they may be
     contextually blended attacks, the family held out of training;

@@ -21,7 +21,7 @@ group4-agent-sanitizer/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                       # GitHub Actions CI: Ruff lint/format + Pytest unit/integration matrix
-├── FP3/README.md                        # pointer: FP3 moved into the package (tag fp3-submission)
+├── docs/FP3_README.md                   # pointer: FP3 moved into the package (tag fp3-submission)
 ├── configs/
 │   ├── dataset.json                     # Recipe for the final dataset (scripts/build_dataset.py)
 │   └── experiment.yaml                  # Frozen experiment parameters, model IDs, and attack families

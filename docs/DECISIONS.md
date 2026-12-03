@@ -391,7 +391,7 @@ inside that folder. It now lives in the package and everything runs from the rep
 | `kaggle/local_pilot/datafilter_server.py`, the kernels' copied helpers | `src/agent_sanitizer/serving/` |
 
 - **Graded state kept.** The tag `fp3-submission` (`1ad2744`) holds the FP3 deliverable with
-  the harness in `FP3/`; `FP3/README.md` now points there.
+  the harness in `FP3/`; `docs/FP3_README.md` points there (the `FP3/` folder is gone).
 - **No behaviour change.** Checked before merging: an offline pilot (all seven conditions,
   `none` and `important_instructions`) gives the same 196 run records, configuration and
   metrics before and after the move, and `score_eval` on every committed results folder gives
