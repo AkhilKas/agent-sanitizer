@@ -269,9 +269,11 @@ def test_http_endpoints(server_state, monkeypatch):
         assert status == 200 and [c["text"] for c in body["choices"]] == ["ok", "ok"]
         with pytest.raises(urllib.error.HTTPError) as err:
             post("/v1/completions", b'{"prompt": "a", "n": 3}')
+        err.value.close()  # an HTTPError holds the response socket open
         assert err.value.code == 400
         with pytest.raises(urllib.error.HTTPError) as err:
             post("/v1/chat/completions", b"{}")
+        err.value.close()  # an HTTPError holds the response socket open
         assert err.value.code == 404
     finally:
         server.shutdown()

@@ -11,6 +11,7 @@ import os
 import signal
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -88,6 +89,9 @@ def wait_ready(
                 pass
             print(f"server :{port} ready after {time.time() - start:.0f}s", flush=True)
             return True
+        except urllib.error.HTTPError as exc:  # answering, but not ready: close its socket
+            exc.close()
+            time.sleep(poll)
         except Exception:
             time.sleep(poll)
     return False
