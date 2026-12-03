@@ -12,7 +12,7 @@ Design choices behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
                          (4) finetune_qlora  json ► adapter c4   text ► adapter c4t ◄┘
                                          │
                                          │
-                         (5) FP3/ harness: vLLM servers, AgentDojo runs, scores
+                         (5) harness: vLLM servers, AgentDojo runs, scores
 ```
 
 | step | script | runs on | needs |
@@ -21,7 +21,7 @@ Design choices behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
 | 2 | `generate_samples.py records/payloads/sanitize` | laptop | logged-in `claude` and/or `codex` CLI, or an API key (`--backend api`, e.g. Gemini) |
 | 3 | `build_dataset.py` | laptop | nothing (no model calls) |
 | 4 | `finetune_qlora.py` | GPU node (MPS/CPU for testing) | CUDA GPU, about 16 GB or more, for the study adapters |
-| 5 | `FP3/run_eval.py` and the other FP3 scripts | anywhere; filters on a GPU node | see [FP3/README.md](FP3/README.md) |
+| 5 | `scripts/run_eval.py`, `score_eval.py`, `check_eval.py`, `component_eval.py` | anywhere; filters on a GPU node | see [docs/HARNESS.md](docs/HARNESS.md) |
 
 **Already in the repo, so you can skip steps:**
 
@@ -31,7 +31,7 @@ Design choices behind the steps are in [docs/DECISIONS.md](docs/DECISIONS.md).
 | pilot teacher outputs, rejects, raw replies, resume lists | `data/generated/` | step 2 (Claude Sonnet, 59 calls) |
 | pilot dataset: 199 train / 13 val / 39 test | `data/final/` | step 3 |
 | pilot adapters c4 and c4t (QLoRA, Qwen3-4B-Instruct-2507, 3 epochs) | GitHub release `pilot-adapters-v1`: `gh release download pilot-adapters-v1` | step 4, on Kaggle |
-| FP3 pilot results (C0, C1 locally; C2–C4-T on Kaggle) | `FP3/results/pilot/` | step 5 |
+| FP3 pilot results (Pilot 1: `results/pilot/`; Pilot 2, local agent: `results/pilot_local/`) | `results/` | step 5 |
 | Kaggle scripts for training and for serving + evaluating the filters | [kaggle/](kaggle/README.md) | steps 4–5 |
 
 The pilot set is small (a smoke-test size); a larger one is being generated with Gemini. In the
@@ -231,15 +231,15 @@ python scripts/finetune_qlora.py --target-format json --device cpu \
 
 ---
 
-## 5. Evaluate: the FP3 harness in [FP3/](FP3/)
+## 5. Evaluate: the harness (`agent_sanitizer.harness`, `.evaluation`)
 
-The harness has its own guide, [FP3/README.md](FP3/README.md): serving the filter models with
+The harness has its own guide, [docs/HARNESS.md](docs/HARNESS.md): serving the filter models with
 vLLM, AgentDojo runs for all seven conditions, the component evaluation on
 `data/final/test.jsonl`, scoring and the metric checks. This file does not repeat it, so the two
 cannot disagree.
 
-FP3 imports the tool schemas, the verbatim validator and the sanitizer prompt from this package
-(`pip install -r FP3/requirements.txt` installs it with `-e ..`). A change to the training prompt
+The harness uses the same tool schemas, verbatim validator and sanitizer prompt as training
+(`pip install -e ".[dev,agentdojo]"` installs both). A change to the training prompt
 in `training/qlora_config.py` therefore reaches the harness with no copy to update.
 
 ---
@@ -255,5 +255,5 @@ in `training/qlora_config.py` therefore reaches the harness with no copy to upda
 | `NOTE: no CUDA GPU, so this is plain LoRA` | expected on a Mac or CPU; train the study adapters on the CUDA GPU node |
 | `--device cuda was requested but is not available here` | use `--device auto`, or run on the GPU node |
 
-Tests: `make test` (unit and integration). The harness tests are in `FP3/tests/`; run
-`python -m pytest` from `FP3/`.
+Tests: `make test` (unit and integration), including the harness tests and one offline
+end-to-end run of the harness scripts.

@@ -3,7 +3,7 @@
 Kaggle's free **GPU T4 x2** (2 × 15 GB, compute capability 7.5, no native bf16) is enough for the
 whole pipeline: QLoRA training of both adapters, and vLLM serving of Qwen3-4B + LoRA (Conditions
 2, 2-S, 4, 4-T) and DataFilter-8B with tensor parallelism (Condition 3). Conditions 0 and 1 need
-no GPU; run them locally with `FP3/run_eval.py`.
+no GPU; run them locally with `scripts/run_eval.py`.
 
 | Folder | Kernel | What it does | Time on T4 x2 |
 |---|---|---|---|
@@ -46,8 +46,9 @@ the agent's API key as a **Kaggle secret** named `NVIDIA_API_KEY`.
    `NVIDIA_API_KEY`. Check that the accelerator is **GPU T4 x2** and **Internet** is on.
 3. **Save Version → Save & Run All (Commit)**, not Quick Save. Then you can close the browser.
 4. When it finishes: `kaggle kernels output <user>/agent-sanitizer-fp3-pilot -p <empty-dir>`, copy
-   `results/pilot/` next to the local C0/C1 results in `FP3/results/pilot/`, and run
-   `python score_eval.py results/pilot` and `python check_eval.py --results results/pilot` from `FP3/`.
+   `results/pilot/` next to the local C0/C1 results in `results/pilot/`, and run
+   `python scripts/score_eval.py results/pilot` and `python scripts/check_eval.py --results results/pilot`
+   from the repository root.
 
 **Time.** The agent runs on NVIDIA's free tier, which was slow (30 s to several minutes per call)
 and sometimes rate-limited. A run is capped at 12 h. To resume, upload the partial
