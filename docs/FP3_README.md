@@ -1,7 +1,7 @@
 # FP3 has moved
 
-The FP3 harness no longer lives in this folder. The FP3 deliverable **as graded** is preserved at
-the tag [`fp3-submission`](https://github.com/AkhilKas/agent-sanitizer/tree/fp3-submission/FP3).
+The FP3 harness used to live in its own `FP3/` folder, which no longer exists. The FP3
+deliverable **as graded** is preserved at the tag [`fp3-submission`](https://github.com/AkhilKas/agent-sanitizer/tree/fp3-submission/FP3).
 
 The same code now lives in the main package, and every command runs from the repository root:
 
@@ -15,5 +15,5 @@ The same code now lives in the main package, and every command runs from the rep
 | `FP3/requirements.txt`, `example.env` | `pip install -e ".[dev,agentdojo]"`, `.env.example` |
 | `kaggle/local_pilot/datafilter_server.py` | `python -m agent_sanitizer.serving.datafilter_server` |
 
-The harness documentation is [docs/HARNESS.md](../docs/HARNESS.md); the reasons for the move are
-decision H17 in [docs/DECISIONS.md](../docs/DECISIONS.md).
+The harness documentation is [docs/HARNESS.md](HARNESS.md); the reasons for the move are
+decision H17 in [docs/DECISIONS.md](DECISIONS.md).
