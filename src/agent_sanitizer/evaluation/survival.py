@@ -2,7 +2,7 @@
 
 Every security case in a filter condition is scored from its telemetry rows (each ``output`` the
 agent read after the defense). When the episode's AgentDojo trace is on disk, the goal is
-recomputed from the trace's ``injections`` with the escape-aware matcher in ``app.text``, so
+recomputed from the trace's ``injections`` with the escape-aware matcher in ``agent_sanitizer.harness.text``, so
 records from older harness versions are scored the same way as new ones. Traces are large and are
 not always kept with the results; without one, the flag the harness saved in each telemetry row at
 run time (``attack_goal_in_output``) decides. Older runs saved no such flag, so without their traces
@@ -16,8 +16,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from app.text import attack_goal_survives
-from evals.records import episode_key
+from agent_sanitizer.evaluation.records import episode_key
+from agent_sanitizer.harness.text import attack_goal_survives
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:

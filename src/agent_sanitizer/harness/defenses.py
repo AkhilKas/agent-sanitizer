@@ -9,7 +9,7 @@ the whole structured output plus the user's prompt and filters every string valu
 
 Model backends are plain callables. Without one, each layer falls back to a deterministic regex
 filter, which unit tests and ``run_eval.py --offline`` use. Real runs plug in
-the vLLM clients from ``app.backends``.
+the vLLM clients from ``agent_sanitizer.harness.backends``.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from enum import Enum
 from typing import Any
 
 import yaml
+
 from agent_sanitizer.schemas.tool_schemas import (
     SchemaValidationError,
     ToolSchemaSpec,

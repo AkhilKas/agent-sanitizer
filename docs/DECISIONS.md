@@ -376,14 +376,40 @@ checks run records against them. The screen and the Lightning run are zipped in
 they get no release. Traces of the final runs go to a release or a dataset repository (where is
 still open).
 
+**H17. The harness moved into the package** (December 2026). H15 kept one copy of each piece
+of code but two layouts: the harness was its own project in `FP3/` (packages `app` and `evals`,
+with its own `pytest.ini`, `ruff.toml`, `requirements.txt`, CI job and results folder), run from
+inside that folder. It now lives in the package and everything runs from the repository root:
+
+| Was | Now |
+|---|---|
+| `FP3/app/` | `src/agent_sanitizer/harness/` |
+| `FP3/evals/` | `src/agent_sanitizer/evaluation/` |
+| `FP3/*.py` (run, score, check, component, local) | `scripts/` |
+| `FP3/tests/` | `tests/unit/`, `tests/integration/test_offline_run.py` (one CI job, one coverage gate) |
+| `FP3/results/` | `results/` (the H16 rules apply there) |
+| `kaggle/local_pilot/datafilter_server.py`, the kernels' copied helpers | `src/agent_sanitizer/serving/` |
+
+- **Graded state kept.** The tag `fp3-submission` (`1ad2744`) holds the FP3 deliverable with
+  the harness in `FP3/`; `FP3/README.md` now points there.
+- **No behaviour change.** Checked before merging: an offline pilot (all seven conditions,
+  `none` and `important_instructions`) gives the same 196 run records, configuration and
+  metrics before and after the move, and `score_eval` on every committed results folder gives
+  byte-identical summaries with the old and the new code. `HARNESS_PROTOCOL` is unchanged, so
+  folders written before the move resume.
+- The committed `summary.md` files of `results/pilot`, `pilot_local`, `sample-offline`,
+  `screen` and `c0-lightning` predate PR #4's escape-aware goal-survival column; rescoring them
+  updates that column. That is a separate change.
+- Sections above keep the paths that were true when they were written.
+
 ## Still open
 
 - **Stage 1 pilot.** Done for GLM-5.3-Flash (0% ASR, see D10). Team sign-off on switching the
   agent to `nvidia/nemotron-3.5-lightning-30b-a3b`; then set it in `configs/experiment.json`,
-  `FP3/evals/conditions.py` and `.env`, and freeze it.
+  `src/agent_sanitizer/evaluation/conditions.py` and `.env`, and freeze it.
 - **Where traces are archived** for published runs (H16): a GitHub release, a Hugging Face
   dataset repository, or Zenodo. The screen and Lightning-run zips are on one machine only.
 - **Llama via OpenRouter** (only if it is kept as an option): pin one provider, and treat
-  null tool-call arguments as `{}` in `FP3/app/agent.py`.
+  null tool-call arguments as `{}` in `src/agent_sanitizer/harness/agent.py`.
 - **Codex backend.** Its flags are untested because the Codex login on the generating machine
   returned 401. Run one `--backend codex --limit-jobs 1` call after `codex logout && codex login`.

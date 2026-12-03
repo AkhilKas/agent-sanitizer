@@ -5,6 +5,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -14,9 +15,17 @@ pytestmark = [
 ]
 
 
-def run(*args):
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def run(script, *args):
+    """Runs scripts/<script> from the repository root, as the docs do."""
     res = subprocess.run(
-        [sys.executable, "-W", "ignore", *args], capture_output=True, text=True, timeout=900
+        [sys.executable, "-W", "ignore", f"scripts/{script}", *args],
+        capture_output=True,
+        text=True,
+        timeout=900,
+        cwd=ROOT,
     )
     assert res.returncode == 0, res.stdout[-1500:] + res.stderr[-1500:]
     return res.stdout

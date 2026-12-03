@@ -18,12 +18,16 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
-    "pytest-cov>=4.1.0",
+    # 7.x: subprocess coverage comes from coverage itself ([tool.coverage.run] patch)
+    "pytest-cov>=7.0",
+    "coverage>=7.10",
     "ruff>=0.4.0",
 ]
+# The evaluation harness (agent_sanitizer.harness / .evaluation, scripts/run_eval.py ...).
 agentdojo = [
     "agentdojo==0.1.35",
     "openai>=1.30.0",
+    "python-dotenv>=1.0",
 ]
 train = [
     "torch>=2.2.0",
@@ -40,13 +44,16 @@ data = [
     "huggingface_hub>=0.23.0",
     "pyarrow>=15.0.0",
 ]
-# GPU node only: serves the sanitizer (base + LoRA adapters) and DataFilter for FP3/.
+# GPU node only: serves the sanitizer (base + LoRA adapters) and DataFilter for the harness.
 serve = [
     "vllm>=0.8.5; sys_platform == 'linux'",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"agent_sanitizer.evaluation" = ["data/*.jsonl"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"
@@ -62,6 +69,11 @@ filterwarnings = [
     "error",
     "ignore::DeprecationWarning",
 ]
+
+[tool.coverage.run]
+# The offline end-to-end test runs scripts/run_eval.py etc. as subprocesses; measure them too.
+patch = ["subprocess"]
+source = ["agent_sanitizer"]
 
 [tool.ruff]
 line-length = 100

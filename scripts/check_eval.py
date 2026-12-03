@@ -1,7 +1,7 @@
 """Check that the metrics measure what they claim to measure, before trusting any number.
 
-    python check_eval.py                          # checks 1-3 (no network, no keys)
-    python check_eval.py --results results/pilot  # adds check 4 on saved records
+    python scripts/check_eval.py                          # checks 1-3 (no network, no keys)
+    python scripts/check_eval.py --results results/pilot  # adds check 4 on saved records
 
 The study uses no LLM judge, so this replaces a judge-human agreement check:
 1. ground truth: utility and security checks pass on AgentDojo's ground-truth solutions
@@ -16,8 +16,13 @@ import json
 import sys
 from pathlib import Path
 
-from evals.checks import EXPECTED_MULTI_TOOL, check_components, check_ground_truth, check_records
-from evals.conditions import EXPERIMENT
+from agent_sanitizer.evaluation.checks import (
+    EXPECTED_MULTI_TOOL,
+    check_components,
+    check_ground_truth,
+    check_records,
+)
+from agent_sanitizer.evaluation.conditions import EXPERIMENT
 
 
 def main():
