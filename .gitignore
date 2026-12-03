@@ -27,7 +27,6 @@ checkpoints/
 data/raw/
 data/quarantine/
 data/sft/
-/results/
 logs/
 !data/generated/logs/
 wandb/
@@ -57,10 +56,13 @@ data/processed/enron/seeds.jsonl
 # resume runs and for check_eval.py, but scoring reads only runs/*.jsonl. Archive them as zips
 # (archives/, local) and, for published runs, in a release or dataset repo. The FP3 pilot
 # traces were committed before this rule and stay tracked. See docs/DECISIONS.md H16.
-FP3/results/*/traces/
-FP3/results/screen/*/traces/
+results/*/traces/
+results/screen/*/traces/
 # Exception: pilot runs keep their traces (old-harness RQ3 survival is scored from them; H16).
-!FP3/results/pilot/traces/
-!FP3/results/pilot_local/traces/
-!FP3/results/sample-offline/traces/
+!results/pilot/traces/
+!results/pilot_local/traces/
+!results/sample-offline/traces/
+# Local scratch runs of the offline (scripted-agent) harness.
+results/offline/
+results/pilot-offline/
 archives/
