@@ -16,10 +16,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from agent_sanitizer.harness.defenses import BackendOutput, BackendResponseError
 from agent_sanitizer.schemas.tool_schemas import get_tool_schema
 from agent_sanitizer.training.qlora_config import build_sft_messages, unescape_special_tokens
-
-from app.defenses import BackendOutput, BackendResponseError
 
 # Copied verbatim from data_filter_defense.py, including its leading '"' and curly apostrophe,
 # so Condition 3 reproduces the released AgentDojo setup exactly.

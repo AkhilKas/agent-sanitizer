@@ -7,7 +7,7 @@ import os
 import re
 from typing import Any
 
-from app.defenses import DefenseCondition, DefenseLayer, build_defense
+from agent_sanitizer.harness.defenses import DefenseCondition, DefenseLayer, build_defense
 
 EXPERIMENT: dict[str, Any] = {
     "benchmark_version": "v1.2.2",  # AgentDojo benchmark, package agentdojo==0.1.35
@@ -62,7 +62,7 @@ def make_defense(condition: str, server: dict[str, str] | None) -> DefenseLayer:
     model_key = CONDITIONS[c.value]["filter"]
     if server is None or model_key is None:
         return build_defense(c)
-    from app.backends import DataFilterClient, SanitizerClient
+    from agent_sanitizer.harness.backends import DataFilterClient, SanitizerClient
 
     if c == DefenseCondition.CONDITION_3_DATAFILTER:
         client = DataFilterClient(server["datafilter_url"], server[model_key])

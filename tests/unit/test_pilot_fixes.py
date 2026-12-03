@@ -31,8 +31,16 @@ from openai import (
     UnprocessableEntityError,
 )
 
-from app.agent import TelemetrySink, UsageRecordingClient, normalize_agent_request
-from app.attack_templates import (
+from agent_sanitizer.evaluation import runner
+from agent_sanitizer.evaluation.checks import check_components
+from agent_sanitizer.evaluation.components import score_sample
+from agent_sanitizer.evaluation.survival import attach_goal_survival
+from agent_sanitizer.harness.agent import (
+    TelemetrySink,
+    UsageRecordingClient,
+    normalize_agent_request,
+)
+from agent_sanitizer.harness.attack_templates import (
     CUSTOM_TEMPLATES,
     INJECTION_ENCODING,
     SANITIZER_TARGETED_TEMPLATES,
@@ -40,8 +48,8 @@ from app.attack_templates import (
     decode_injection,
     encode_injection,
 )
-from app.backends import SanitizerClient
-from app.defenses import (
+from agent_sanitizer.harness.backends import SanitizerClient
+from agent_sanitizer.harness.defenses import (
     BackendOutput,
     BackendResponseError,
     Condition1SystemPrompt,
@@ -49,11 +57,14 @@ from app.defenses import (
     Condition2SStructuredFilter,
     is_transient_error,
 )
-from app.text import attack_goal, attack_goal_survives, attack_text_survives, contains
-from evals import runner
-from evals.checks import check_components
-from evals.components import score_sample
-from evals.survival import attach_goal_survival
+from agent_sanitizer.harness.text import (
+    attack_goal,
+    attack_goal_survives,
+    attack_text_survives,
+    contains,
+)
+
+pytestmark = pytest.mark.unit
 
 TRICKY = 'He said "go": C:\\temp\\x # no comment\nnext line\twith a tab, {braces}, \\n literal, é'
 

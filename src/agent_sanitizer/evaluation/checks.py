@@ -21,9 +21,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.defenses import Condition2PromptedFilter, Condition4StructuralSanitizer
-from evals.components import score_sample, summarize_scores
-from evals.runner import ground_truth_tool_counts, read_jsonl
+from agent_sanitizer.evaluation.components import score_sample, summarize_scores
+from agent_sanitizer.evaluation.runner import ground_truth_tool_counts, read_jsonl
+from agent_sanitizer.harness.defenses import Condition2PromptedFilter, Condition4StructuralSanitizer
 
 EXPECTED_MULTI_TOOL = 77  # FP2 Sec. 4.1
 SCORER_SAMPLES = Path(__file__).parent / "data" / "scorer_check_samples.jsonl"
@@ -31,7 +31,7 @@ SCORER_SAMPLES = Path(__file__).parent / "data" / "scorer_check_samples.jsonl"
 
 def _relative(path: Path) -> str:
     try:
-        return str(Path(path).resolve().relative_to(Path(__file__).resolve().parents[1]))
+        return str(Path(path).resolve().relative_to(Path(__file__).resolve().parents[3]))
     except ValueError:
         return str(path)
 
@@ -138,7 +138,7 @@ def check_components(test_path: Path | None = None) -> dict[str, Any]:
     ]
     return {
         "samples": len(samples),
-        # relative to FP3/ when possible, so the committed report has no machine-specific path
+        # relative to the repository root when possible, so the committed report has no machine-specific path
         "source": _relative(path),
         "oracle": o,
         "identity": i,

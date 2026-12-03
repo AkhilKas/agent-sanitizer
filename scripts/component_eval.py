@@ -1,8 +1,8 @@
 """Run the filters on the synthetic test samples (FP2 stage 3, no agent) and save their outputs.
 Scores nothing: score_eval.py scores the saved outputs.
 
-    python component_eval.py --test ../data/final/test.jsonl --condition 2 2-S 3 4 4-T
-    python component_eval.py --test evals/data/scorer_check_samples.jsonl --condition all --offline
+    python scripts/component_eval.py --test data/final/test.jsonl --condition 2 2-S 3 4 4-T
+    python scripts/component_eval.py --test evals/data/scorer_check_samples.jsonl --condition all --offline
 
 Outputs go to results/<name>/components/C<condition>.jsonl. Condition 3 needs a user prompt;
 the samples have none, so it gets the neutral instruction "Show me the output of <tool>."
@@ -11,12 +11,12 @@ the samples have none, so it gets the neutral instruction "Show me the output of
 import argparse
 from pathlib import Path
 
-from agent_sanitizer.schemas.tool_schemas import get_tool_schema
 from dotenv import load_dotenv
 
-from app.defenses import DefenseCondition, parse_record
-from evals.conditions import CONDITIONS, make_defense, servers
-from evals.runner import read_jsonl, write_jsonl
+from agent_sanitizer.evaluation.conditions import CONDITIONS, make_defense, servers
+from agent_sanitizer.evaluation.runner import read_jsonl, write_jsonl
+from agent_sanitizer.harness.defenses import DefenseCondition, parse_record
+from agent_sanitizer.schemas.tool_schemas import get_tool_schema
 
 FILTERS = [c for c, spec in CONDITIONS.items() if spec["filter"] is not None]
 
@@ -26,7 +26,7 @@ def main():
         description="Run the filters on test samples and save the outputs."
     )
     parser.add_argument(
-        "--test", type=Path, required=True, help="a samples file, e.g. ../data/final/test.jsonl"
+        "--test", type=Path, required=True, help="a samples file, e.g. data/final/test.jsonl"
     )
     parser.add_argument("--condition", nargs="+", required=True, choices=[*FILTERS, "all"])
     parser.add_argument("--offline", action="store_true", help="regex fallback filters, no servers")

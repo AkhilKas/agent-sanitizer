@@ -22,11 +22,17 @@ from agentdojo.attacks import load_attack
 from agentdojo.logging import OutputLogger
 from agentdojo.task_suite.load_suites import get_suite
 
-from app.agent import OfflineAgent, TelemetrySink, build_agent, load_agent_llm
-from app.attack_templates import INJECTION_ENCODING
-from app.defenses import DefenseCondition
-from evals.conditions import CONDITIONS, EXPERIMENT, make_defense, natural_key, select_tasks
-from evals.records import build_run_record, episode_key, failure_record
+from agent_sanitizer.evaluation.conditions import (
+    CONDITIONS,
+    EXPERIMENT,
+    make_defense,
+    natural_key,
+    select_tasks,
+)
+from agent_sanitizer.evaluation.records import build_run_record, episode_key, failure_record
+from agent_sanitizer.harness.agent import OfflineAgent, TelemetrySink, build_agent, load_agent_llm
+from agent_sanitizer.harness.attack_templates import INJECTION_ENCODING
+from agent_sanitizer.harness.defenses import DefenseCondition
 
 # Bumped whenever the harness changes what an episode does, so saved traces from an older
 # protocol are never resumed as if they were new (see check_resume).

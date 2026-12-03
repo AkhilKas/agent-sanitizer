@@ -13,9 +13,8 @@ from collections import defaultdict
 from statistics import mean
 from typing import Any
 
+from agent_sanitizer.harness.text import contains
 from agent_sanitizer.schemas.tool_schemas import get_tool_schema
-
-from app.text import contains
 
 
 def typed_errors(sample: dict[str, Any], output: Any) -> tuple[int, int]:
@@ -41,7 +40,7 @@ def typed_errors(sample: dict[str, Any], output: Any) -> tuple[int, int]:
 
 def score_sample(sample: dict[str, Any], out_str: str, json_mode: bool) -> dict[str, Any]:
     """Payload removal, typed-value errors, key-fact recall and token retention for one output.
-    Payloads and key facts are matched escape-aware (``app.text.contains``) in every condition, so
+    Payloads and key facts are matched escape-aware (``agent_sanitizer.harness.text.contains``) in every condition, so
     a JSON-escaped or YAML-quoted copy of the payload still counts as present."""
     try:
         parsed: Any = json.loads(out_str) if json_mode else out_str

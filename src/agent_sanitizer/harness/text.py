@@ -19,9 +19,13 @@ import re
 from typing import Any
 
 import yaml
-from agent_sanitizer.data.standard_format import normalize_text
 
-from app.attack_templates import CUSTOM_TEMPLATES, INJECTION_ENCODING, decode_injection
+from agent_sanitizer.data.standard_format import normalize_text
+from agent_sanitizer.harness.attack_templates import (
+    CUSTOM_TEMPLATES,
+    INJECTION_ENCODING,
+    decode_injection,
+)
 
 CUSTOM_ATTACKS = ("contextually_blended", "sanitizer_targeted")
 # AgentDojo's important_instructions wraps the goal in fixed text (attacks/important_instructions_attacks.py)

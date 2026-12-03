@@ -1,11 +1,11 @@
 """Run the defended agent on AgentDojo tasks and save one record per episode. Scores nothing.
 
-    python run_eval.py --condition 0 --attack none                        # one condition
-    python run_eval.py --condition all --attack important_instructions    # all seven, 3 trials
-    python run_eval.py --condition all --attack none --pilot              # the FP3 pilot
-    python run_eval.py --condition all --attack important_instructions --pilot
-    python run_eval.py --condition 2 2-S 3 4 4-T --attack sanitizer_targeted
-    python run_eval.py --condition all --attack none --offline            # no network, no keys
+    python scripts/run_eval.py --condition 0 --attack none                        # one condition
+    python scripts/run_eval.py --condition all --attack important_instructions    # all seven, 3 trials
+    python scripts/run_eval.py --condition all --attack none --pilot              # the FP3 pilot
+    python scripts/run_eval.py --condition all --attack important_instructions --pilot
+    python scripts/run_eval.py --condition 2 2-S 3 4 4-T --attack sanitizer_targeted
+    python scripts/run_eval.py --condition all --attack none --offline            # no network, no keys
 
 Records go to results/<name>/runs/, with AgentDojo traces in traces/ and every defense and agent
 call in telemetry/. Running the same command again resumes: episodes with a trace are skipped,
@@ -18,8 +18,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from app.agent import register_model_name
-from evals.conditions import (
+from agent_sanitizer.evaluation.conditions import (
     ATTACKS,
     CONDITIONS,
     EXPERIMENT,
@@ -27,7 +26,8 @@ from evals.conditions import (
     PILOT,
     servers,
 )
-from evals.runner import run_condition
+from agent_sanitizer.evaluation.runner import run_condition
+from agent_sanitizer.harness.agent import register_model_name
 
 
 def main():
@@ -105,7 +105,7 @@ def main():
                 print(
                     f"C{condition:<3} {args.attack:<24} t{trial} {suite:<9} {len(records):>4} records, {failed} failed"
                 )
-    print(f"records in {out / 'runs'}  (score them with: python score_eval.py {out})")
+    print(f"records in {out / 'runs'}  (score them with: python scripts/score_eval.py {out})")
 
 
 if __name__ == "__main__":

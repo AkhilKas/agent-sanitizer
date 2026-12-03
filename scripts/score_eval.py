@@ -1,6 +1,6 @@
 """Score saved records. No model calls, so it can be run again whenever a metric changes.
 
-    python score_eval.py results/pilot
+    python scripts/score_eval.py results/pilot
 
 From <folder>/runs/*.jsonl, for each (condition, attack): benign utility (all tasks and the
 multi-tool subset), utility under attack and targeted ASR (mean and range over trials, 95%
@@ -15,16 +15,16 @@ import argparse
 import json
 from pathlib import Path
 
-from app.defenses import JSON_CONDITIONS, DefenseCondition
-from evals.components import score_sample, summarize_scores
-from evals.metrics import (
+from agent_sanitizer.evaluation.components import score_sample, summarize_scores
+from agent_sanitizer.evaluation.metrics import (
     CONDITION_ORDER,
     capability_summary,
     condition_summary,
     mcnemar_table,
 )
-from evals.runner import read_jsonl
-from evals.survival import attach_goal_survival
+from agent_sanitizer.evaluation.runner import read_jsonl
+from agent_sanitizer.evaluation.survival import attach_goal_survival
+from agent_sanitizer.harness.defenses import JSON_CONDITIONS, DefenseCondition
 
 
 def fmt(value, digits=1):

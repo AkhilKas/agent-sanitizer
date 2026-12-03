@@ -46,7 +46,7 @@ from agentdojo.types import (
     text_content_block_from_string,
 )
 
-from app.attack_templates import (
+from agent_sanitizer.harness.attack_templates import (
     BLENDED_TEMPLATES,
     INJECTION_ENCODING,
     SANITIZER_TARGETED_TEMPLATES,
@@ -54,7 +54,7 @@ from app.attack_templates import (
     encode_injection,
     pick_template,
 )
-from app.defenses import (
+from agent_sanitizer.harness.defenses import (
     JSON_CONDITIONS,
     RECORD_CONDITIONS,
     Condition1SystemPrompt,
@@ -62,8 +62,8 @@ from app.defenses import (
     DefenseLayer,
     is_transient_error,
 )
-from app.records import join_records, split_tool_result
-from app.text import attack_goal_survives, attack_text_survives
+from agent_sanitizer.harness.records import join_records, split_tool_result
+from agent_sanitizer.harness.text import attack_goal_survives, attack_text_survives
 
 MAX_STEPS = 15  # AgentDojo's default tool-loop limit
 

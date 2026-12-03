@@ -1,8 +1,8 @@
 """Run run_eval.py against a local OpenAI-compatible agent server (vLLM). Pilot 2 used this file.
 
-Usage, from the FP3/ folder (same arguments as run_eval.py):
+Usage, from the repository root (same arguments as run_eval.py):
 
-    python run_eval_local.py --condition 0 --attack none --pilot --agent-model Qwen/Qwen3-4B-Instruct-2507 --out results/pilot_local
+    python scripts/run_eval_local.py --condition 0 --attack none --pilot --agent-model Qwen/Qwen3-4B-Instruct-2507 --out results/pilot_local
 
 The agent endpoint comes from NVIDIA_BASE_URL and NVIDIA_API_KEY, as in run_eval.py; for a local
 server set NVIDIA_BASE_URL=http://localhost:8000/v1 and NVIDIA_API_KEY=EMPTY. kaggle/local_pilot/
@@ -19,8 +19,8 @@ Pilot 2 ran on commit 54e8942, where this wrapper made three fixes:
 
 The harness makes these fixes itself after 54e8942. The wrapper checks for each one on its own and
 leaves to the harness the ones it already makes, so nothing is escaped twice:
-- fixes 1 and 2: the harness has ``app.agent.normalize_agent_request``;
-- fix 3: the harness labels its injections with ``app.attack_templates.INJECTION_ENCODING``. Every
+- fixes 1 and 2: the harness has ``agent_sanitizer.harness.agent.normalize_agent_request``;
+- fix 3: the harness labels its injections with ``agent_sanitizer.harness.attack_templates.INJECTION_ENCODING``. Every
   run record carries that label and the scorer decodes by it, so it is the marker to trust.
 
 One setting either way: agentdojo sets no reply length, so a looping generation could run to the
@@ -30,11 +30,12 @@ end of the context window. Agent replies are capped at AGENT_MAX_TOKENS (default
 import os
 import runpy
 import sys
+from pathlib import Path
 
 from openai import NOT_GIVEN
 
-from app import agent as agent_mod
-from app import attack_templates
+from agent_sanitizer.harness import agent as agent_mod
+from agent_sanitizer.harness import attack_templates
 
 HARNESS_FIXES_REQUESTS = hasattr(agent_mod, "normalize_agent_request")
 HARNESS_ENCODES_INJECTIONS = getattr(attack_templates, "INJECTION_ENCODING", None) is not None
@@ -71,4 +72,4 @@ if not HARNESS_ENCODES_INJECTIONS:
 
 if __name__ == "__main__":
     sys.argv = ["run_eval.py", *sys.argv[1:]]
-    runpy.run_path("run_eval.py", run_name="__main__")
+    runpy.run_path(str(Path(__file__).with_name("run_eval.py")), run_name="__main__")

@@ -7,24 +7,17 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from agent_sanitizer.data.payloads import classify_payload
-from agent_sanitizer.schemas.tool_schemas import TOOL_SCHEMA_REGISTRY, get_tool_schema
-from agent_sanitizer.training.qlora_config import (
-    SYSTEM_PROMPTS,
-    escape_special_tokens,
-    format_sft_prompt,
-    unescape_special_tokens,
-)
 from pydantic import BaseModel
 
-from app.attack_templates import (
+from agent_sanitizer.data.payloads import classify_payload
+from agent_sanitizer.harness.attack_templates import (
     BLENDED_TEMPLATES,
     SANITIZER_TARGETED_TEMPLATES,
     blend_goal,
     pick_template,
 )
-from app.backends import DataFilterClient, SanitizerClient, datafilter_prompt
-from app.defenses import (
+from agent_sanitizer.harness.backends import DataFilterClient, SanitizerClient, datafilter_prompt
+from agent_sanitizer.harness.defenses import (
     BackendOutput,
     Condition3DataFilter,
     Condition4StructuralSanitizer,
@@ -34,8 +27,17 @@ from app.defenses import (
     parse_record,
     rule_extractor,
 )
-from app.records import join_records, split_tool_result
-from app.text import attack_text_survives
+from agent_sanitizer.harness.records import join_records, split_tool_result
+from agent_sanitizer.harness.text import attack_text_survives
+from agent_sanitizer.schemas.tool_schemas import TOOL_SCHEMA_REGISTRY, get_tool_schema
+from agent_sanitizer.training.qlora_config import (
+    SYSTEM_PROMPTS,
+    escape_special_tokens,
+    format_sft_prompt,
+    unescape_special_tokens,
+)
+
+pytestmark = pytest.mark.unit
 
 C = DefenseCondition
 EMAIL_YAML = yaml.safe_dump(
@@ -268,7 +270,7 @@ def test_sanitizer_targeted_templates_keep_the_goal():
 
 
 def test_agent_client_waits_out_rate_limits_and_records_retries(monkeypatch, tmp_path):
-    from app import agent as agent_mod
+    from agent_sanitizer.harness import agent as agent_mod
 
     class RateLimited(Exception):
         status_code = 429

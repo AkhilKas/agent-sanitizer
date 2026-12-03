@@ -5,24 +5,26 @@ import json
 
 import pytest
 
-from evals.checks import SCORER_SAMPLES
-from evals.components import score_sample, summarize_scores, typed_errors
-from evals.conditions import CONDITIONS, make_defense, natural_key, servers
-from evals.metrics import (
+from agent_sanitizer.evaluation.checks import SCORER_SAMPLES
+from agent_sanitizer.evaluation.components import score_sample, summarize_scores, typed_errors
+from agent_sanitizer.evaluation.conditions import CONDITIONS, make_defense, natural_key, servers
+from agent_sanitizer.evaluation.metrics import (
     bootstrap_confidence_interval,
     capability_summary,
     condition_summary,
     mcnemar_paired_test,
     mcnemar_table,
 )
-from evals.records import (
+from agent_sanitizer.evaluation.records import (
     build_run_record,
     episode_key,
     failure_record,
     message_stats,
     summarize_telemetry,
 )
-from evals.runner import collect_run_records, read_jsonl
+from agent_sanitizer.evaluation.runner import collect_run_records, read_jsonl
+
+pytestmark = pytest.mark.unit
 
 
 def block(text):
@@ -258,7 +260,7 @@ def test_mcnemar_counts_discordant_pairs():
 
 
 def test_make_defense_builds_offline_and_model_backed_layers(monkeypatch):
-    import app.backends as backends
+    import agent_sanitizer.harness.backends as backends
 
     assert type(make_defense("4", None)).__name__ == "Condition4StructuralSanitizer"
     made = []
