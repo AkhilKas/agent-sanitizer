@@ -17,7 +17,7 @@
 #SBATCH --gpus-per-node=2
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=120g
-#SBATCH --time=06:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=/projects/bjff/%u/runs/logs/train-%j.out
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"

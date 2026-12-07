@@ -6,8 +6,10 @@ Slurm. Submit them from the repository root on a login node.
 
 ## Budget
 
-The allocation is small: **100 SU in total, 74 left on 2026-12-07**, and it is shared. One SU is
-one A100 GPU-hour. Other partitions use a charge factor:
+The allocation is a **shared course pool**: 100 SU in total, 74 left on 2026-12-07, and other
+users draw from the same balance. Plan against the share the group agrees on, not the balance.
+Run the smoke test before any long job, and check `jobcharge` after each one. One SU is one A100
+GPU-hour. Other partitions use a charge factor:
 
 | Partition | GPU | Charge per GPU-hour | Use it for |
 |---|---|---|---|
@@ -23,7 +25,8 @@ Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
 | `smoke.sbatch` | 1 A40, ~30 min | ~0.3 SU |
 | `train_adapters.sbatch`, Qwen3-4B on v7 (3,265 examples) | 2 A40 | ~2–4 SU |
 | the same for each extra base model in the sweep | 2 A40 | ~2–4 SU each |
-| the full AgentDojo study with a locally served agent | | likely over 100 SU: plan it separately |
+| the full FP2 study (~58,000 episodes) with a locally served agent | | over 100 SU: not feasible here |
+| a reduced, pre-registered evaluation (~4,500 episodes) | | ~5–20 SU: agree on it first |
 
 Check what a job cost with `accounts` (balance) and
 `jobcharge bjff-delta-gpu -d <days>`. Cancel a stuck job with `scancel <jobid>`.
