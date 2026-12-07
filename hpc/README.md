@@ -22,7 +22,7 @@ Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
 
 | Job | GPUs | Estimate |
 |---|---|---|
-| `smoke.sbatch` | 1 A40, ~30 min | ~0.3 SU |
+| `smoke.sbatch` | 1 A40, ~45 min (first run includes model downloads) | ~0.4 SU |
 | `train_adapters.sbatch`, Qwen3-4B on v7 (3,265 examples) | 2 A40 | ~2–4 SU |
 | the same for each extra base model in the sweep | 2 A40 | ~2–4 SU each |
 | the full FP2 study (~58,000 episodes) with a locally served agent | | over 100 SU: not feasible here |
@@ -31,50 +31,86 @@ Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
 Check what a job cost with `accounts` (balance) and
 `jobcharge bjff-delta-gpu -d <days>`. Cancel a stuck job with `scancel <jobid>`.
 
-## One-time setup (login node, no SUs)
+## Step by step on Delta
+
+Run everything from a Delta login node, in this order. **Start a job only after the previous one
+has finished and its log looks right.** Check the queue with `squeue -u $USER`, and the balance
+with `accounts` after each job.
+
+**1. Get the code** (login node, free). The repository is private: use a GitHub personal access
+token as the password, or an SSH key added to GitHub.
 
 ```bash
 mkdir -p /projects/bjff/$USER && cd /projects/bjff/$USER
-git clone https://github.com/AkhilKas/agent-sanitizer.git   # private: needs a GitHub token or SSH key
-cd agent-sanitizer
-bash hpc/setup.sh
+git clone https://github.com/AkhilKas/agent-sanitizer.git
+cd agent-sanitizer                      # later updates: git pull
 ```
 
-Everything goes under `/projects/bjff/$USER` (500 GB), not `$HOME` (100 GB):
-
-| Path | What |
-|---|---|
-| `agent-sanitizer/` | the code (`git pull` to update) |
-| `venv-train/`, `venv-serve/` | Python 3.12 environments: QLoRA training, and vLLM + the harness (vLLM pins its own torch) |
-| `hf/` | Hugging Face model cache (`HF_HOME`) |
-| `runs/<tag>/` | adapters, run info, logs; `runs/logs/` holds the Slurm output |
-
-`hpc/env.sh` sets these paths. Every job sources it.
-
-## Jobs
+**2. Build the environments** (login node, free; takes a while).
 
 ```bash
-sbatch hpc/smoke.sbatch                     # first: QLoRA on 32 samples + vLLM serves the adapter
-sbatch hpc/train_adapters.sbatch            # c4 + c4t, Qwen3-4B-Instruct-2507, data/final-v7
-BASE_MODEL=<hf-id> TAG=<name> sbatch hpc/train_adapters.sbatch   # one base model of the sweep
-squeue -u $USER                             # queue
+bash hpc/setup.sh                       # ends by printing the torch, vLLM and agentdojo versions
+```
+
+**3. Add the NVIDIA key** (login node). Other users of the allocation can read project storage,
+so keep the file private.
+
+```bash
+# prompts without echoing, so the key stays out of your shell history; umask makes the file private
+read -rsp "NVIDIA API key: " k && (umask 077; printf 'NVIDIA_API_KEY=%s\n' "$k" > .env); unset k; echo
+ls -l .env                              # should show -rw------- (only you)
+```
+
+**4. Smoke test: run this before any other job** (1 A40, ~45 min the first time, ~0.4 SU).
+It checks every piece the real jobs use: bf16 QLoRA training of both adapters, Qwen with both
+adapters served next to DataFilter on one GPU with the eval job's memory settings, the
+component eval, one attacked episode per filter condition through the NVIDIA agent, scoring and
+the record checks. It also downloads both models into the cache, so the later jobs don't.
+
+```bash
+sbatch hpc/smoke.sbatch
+tail -f /projects/bjff/$USER/runs/logs/smoke-<jobid>.out
+```
+
+Look for `SMOKE 1 PASS`, `SMOKE 2 PASS`, `SMOKE 3 PASS` and then `ALL SMOKE STAGES PASSED`. A
+failure prints `SMOKE <n> FAIL: <reason>` and the end of the logs that matter.
+
+**5. Train the adapters on data v7** (2 A40s, early stopping on, ~2–4 SU).
+
+```bash
+sbatch hpc/train_adapters.sbatch
 tail -f /projects/bjff/$USER/runs/logs/train-<jobid>.out
 ```
 
-### The reduced evaluation (decision D11)
+The adapters land in `/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7/{c4,c4t}`.
+
+**6. Evaluate the filter conditions** (1 A40, ~4 SU, capped at 12 h = 6 SU; decision D11).
 
 ```bash
-# 1. adapters on data v7 (early stopping on), ~2-4 SU
-sbatch hpc/train_adapters.sbatch
-# 2. filter conditions on one A40; the agent is NVIDIA's API at 30 requests/min, ~4 SU, cap 6 SU
 ADAPTERS=/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7 sbatch hpc/eval_filters.sbatch
-# 3. Conditions 0 and 1, on a laptop (no SUs, 6 requests/min so both stay under the key's limit)
-bash hpc/local_c0_c1.sh
 ```
 
-Before step 2, put `NVIDIA_API_KEY=...` in `.env` at the repository root on Delta and run
-`chmod 600 .env`. Other users of the allocation can read project storage, so keep the key file
-private.
+Results go to `/projects/bjff/$USER/runs/eval-reduced-k1-s2026/`. If the job is cut off,
+resubmit the same command: finished episodes are kept. Conditions 0 and 1 run off Delta, on a
+laptop (`bash hpc/local_c0_c1.sh`, no SUs).
+
+**Paths.** Everything goes under `/projects/bjff/$USER` (500 GB), not `$HOME` (100 GB):
+
+| Path | What |
+|---|---|
+| `agent-sanitizer/` | the code |
+| `venv-train/`, `venv-serve/` | Python 3.12 environments: QLoRA training, and vLLM + the harness (vLLM pins its own torch) |
+| `hf/` | Hugging Face model cache (`HF_HOME`) |
+| `runs/<tag>/` | adapters, results, logs; `runs/logs/` holds the Slurm output |
+
+`hpc/env.sh` sets these paths. Every job sources it.
+
+## Other jobs
+
+```bash
+BASE_MODEL=<hf-id> TAG=<name> sbatch hpc/train_adapters.sbatch   # another base model (sweep)
+scancel <jobid>                                                  # stop a job
+```
 
 `train_adapters.sbatch` trains c4 on GPU 0 and c4t on GPU 1 at the same time. Settings not
 passed come from `QLoRATrainingConfig` (r 16, alpha 32, lr 2e-4, 3 epochs, batch 4 ×
