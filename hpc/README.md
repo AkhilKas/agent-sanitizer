@@ -6,8 +6,10 @@ Slurm. Submit them from the repository root on a login node.
 
 ## Budget
 
-The allocation is small: **100 SU in total, 74 left on 2026-12-07**, and it is shared. One SU is
-one A100 GPU-hour. Other partitions use a charge factor:
+The allocation is a **shared course pool**: 100 SU in total, 74 left on 2026-12-07, and other
+users draw from the same balance. Plan against the share the group agrees on, not the balance.
+Run the smoke test before any long job, and check `jobcharge` after each one. One SU is one A100
+GPU-hour. Other partitions use a charge factor:
 
 | Partition | GPU | Charge per GPU-hour | Use it for |
 |---|---|---|---|
@@ -23,7 +25,8 @@ Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
 | `smoke.sbatch` | 1 A40, ~30 min | ~0.3 SU |
 | `train_adapters.sbatch`, Qwen3-4B on v7 (3,265 examples) | 2 A40 | ~2–4 SU |
 | the same for each extra base model in the sweep | 2 A40 | ~2–4 SU each |
-| the full AgentDojo study with a locally served agent | | likely over 100 SU: plan it separately |
+| the full FP2 study (~58,000 episodes) with a locally served agent | | over 100 SU: not feasible here |
+| a reduced, pre-registered evaluation (~4,500 episodes) | | ~5–20 SU: agree on it first |
 
 Check what a job cost with `accounts` (balance) and
 `jobcharge bjff-delta-gpu -d <days>`. Cancel a stuck job with `scancel <jobid>`.
@@ -57,6 +60,21 @@ BASE_MODEL=<hf-id> TAG=<name> sbatch hpc/train_adapters.sbatch   # one base mode
 squeue -u $USER                             # queue
 tail -f /projects/bjff/$USER/runs/logs/train-<jobid>.out
 ```
+
+### The reduced evaluation (decision D11)
+
+```bash
+# 1. adapters on data v7 (early stopping on), ~2-4 SU
+sbatch hpc/train_adapters.sbatch
+# 2. filter conditions on one A40; the agent is NVIDIA's API at 30 requests/min, ~4 SU, cap 6 SU
+ADAPTERS=/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7 sbatch hpc/eval_filters.sbatch
+# 3. Conditions 0 and 1, on a laptop (no SUs, 6 requests/min so both stay under the key's limit)
+bash hpc/local_c0_c1.sh
+```
+
+Before step 2, put `NVIDIA_API_KEY=...` in `.env` at the repository root on Delta and run
+`chmod 600 .env`. Other users of the allocation can read project storage, so keep the key file
+private.
 
 `train_adapters.sbatch` trains c4 on GPU 0 and c4t on GPU 1 at the same time. Settings not
 passed come from `QLoRATrainingConfig` (r 16, alpha 32, lr 2e-4, 3 epochs, batch 4 ×

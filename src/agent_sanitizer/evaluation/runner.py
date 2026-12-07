@@ -253,6 +253,8 @@ def run_condition(
     injection_tasks: list[str] | None = None,
     limit_user: int = 0,
     limit_injection: int = 0,
+    sample_injection: int = 0,
+    sample_seed: int = 0,
     force_rerun: bool = False,
     agent_temperature: float | None = None,
 ) -> list[dict[str, Any]]:
@@ -308,7 +310,13 @@ def run_condition(
         cond, llm, make_defense(cond.value, server), pipeline_name, telemetry, max_steps
     )
     users, injections = select_tasks(
-        suite, user_tasks, injection_tasks, limit_user, limit_injection
+        suite,
+        user_tasks,
+        injection_tasks,
+        limit_user,
+        limit_injection,
+        sample_injection,
+        sample_seed,
     )
     logdir = out / "traces"
     check_resume(logdir / pipeline_name.replace("/", "_"), meta["config"])

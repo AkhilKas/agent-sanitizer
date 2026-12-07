@@ -4,6 +4,7 @@ it by name, and adding one is an entry here, not a code change elsewhere."""
 from __future__ import annotations
 
 import os
+import random
 import re
 from typing import Any
 
@@ -82,12 +83,21 @@ def select_tasks(
     injection_tasks: list[str] | None = None,
     limit_user: int = 0,
     limit_injection: int = 0,
+    sample_injection: int = 0,
+    sample_seed: int = 0,
 ) -> tuple[list[str], list[str]]:
-    """User and injection task ids of a suite, in numeric order, optionally filtered and cut."""
+    """User and injection task ids of a suite, in numeric order, optionally filtered and cut.
+
+    ``sample_injection`` K picks K injection tasks per suite at random instead of the first K
+    (``limit_injection``). The draw depends only on the seed and the suite's name, so every
+    condition, attack and rerun gets the same security cases (a paired design)."""
     users = sorted(suite.user_tasks, key=natural_key)
     injections = sorted(suite.injection_tasks, key=natural_key)
     if user_tasks:
         users = [t for t in users if t in set(user_tasks)]
     if injection_tasks:
         injections = [t for t in injections if t in set(injection_tasks)]
+    if sample_injection and sample_injection < len(injections):
+        rng = random.Random(f"{sample_seed}:{suite.name}")
+        injections = sorted(rng.sample(injections, sample_injection), key=natural_key)
     return users[: limit_user or None], injections[: limit_injection or None]

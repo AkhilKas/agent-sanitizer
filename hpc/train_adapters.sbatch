@@ -9,7 +9,9 @@
 #
 # Outputs: <runs>/<TAG>/{c4,c4t}/adapter + run_info.json, logs in <runs>/<TAG>/train_<arm>.log.
 # Settings not given here come from QLoRATrainingConfig (r 16, alpha 32, lr 2e-4, 3 epochs,
-# batch 4 x accumulation 4); any of them can be passed through EXTRA_ARGS.
+# batch 4 x accumulation 4); any of them can be passed through EXTRA_ARGS. Early stopping is on
+# (EARLY_STOP=1: stop after 1 epoch without a lower validation loss, keep the best epoch);
+# EARLY_STOP=0 trains every epoch.
 #SBATCH --job-name=san-train
 #SBATCH --account=bjff-delta-gpu
 #SBATCH --partition=gpuA40x4
@@ -17,7 +19,7 @@
 #SBATCH --gpus-per-node=2
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=120g
-#SBATCH --time=06:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=/projects/bjff/%u/runs/logs/train-%j.out
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
@@ -37,6 +39,7 @@ for spec in "json c4 0" "text c4t 1"; do
   CUDA_VISIBLE_DEVICES="${gpu}" python scripts/finetune_qlora.py \
     --target-format "${fmt}" --device cuda --base-model "${BASE_MODEL}" \
     --train "${DATA}/train.jsonl" --val "${DATA}/val.jsonl" \
+    --early-stopping-patience "${EARLY_STOP:-1}" \
     --output-dir "${OUT}/${arm}" ${EXTRA_ARGS:-} >"${OUT}/train_${arm}.log" 2>&1 &
   pids+=($!)
   echo "started ${arm} on GPU ${gpu} (pid ${pids[-1]})"
