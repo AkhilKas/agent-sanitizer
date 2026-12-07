@@ -205,7 +205,8 @@ def pace_agent_request() -> float:
     """Spaces agent requests at most AGENT_RPM per minute across every process on this machine
     (off when AGENT_RPM is unset or 0). Parallel runs share one API key, so each process pacing
     itself would still exceed the limit together; they share the next free start time in
-    AGENT_RATE_FILE instead, under a file lock. Returns the seconds this call waited."""
+    AGENT_RATE_FILE instead, under a file lock. Returns the start time reserved for this request
+    (time.time() seconds; the call sleeps until then), or 0.0 when pacing is off."""
     rpm = float(os.getenv("AGENT_RPM", "0") or 0)
     if rpm <= 0:
         return 0.0
@@ -229,10 +230,9 @@ def pace_agent_request() -> float:
         fh.truncate()
         fh.write(f"{start + interval:.6f}")
         fh.flush()
-    wait = start - now
-    if wait > 0:
-        time.sleep(wait)
-    return wait
+    if start > now:
+        time.sleep(start - now)
+    return start
 
 
 def _status(exc: BaseException) -> Any:

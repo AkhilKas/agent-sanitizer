@@ -16,6 +16,8 @@ Settings come from the environment (the sbatch file sets them):
     OUT             results folder
     AGENT_MODEL     the agent, on NVIDIA's API (NVIDIA_API_KEY in .env or the environment)
     SAMPLE_INJECTION, SAMPLE_SEED, AGENT_RPM, TEST_SET, CONDITIONS, ATTACKS
+    SMOKE=1         the same code path at toy size (hpc/smoke.sbatch): 5 component samples and one
+                    attacked episode per condition (banking, user_task_0, important_instructions)
 """
 
 from __future__ import annotations
@@ -53,8 +55,17 @@ def main() -> None:
     test_set = env("TEST_SET", "data/final-v7/test.jsonl")
     conditions = env("CONDITIONS", "2 2-S 3 4 4-T").split()
     attacks = env("ATTACKS", "none important_instructions contextually_blended sanitizer_targeted")
+    smoke = os.environ.get("SMOKE") == "1"
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
+    scope: list[str] = []
+    if smoke:
+        attacks = "important_instructions"
+        scope = ["--suites", "banking", "--user-tasks", "user_task_0"]
+        with open(test_set, encoding="utf-8") as fh:
+            head = [next(fh) for _ in range(5)]
+        test_set = str(out / "smoke_test.jsonl")
+        Path(test_set).write_text("".join(head), encoding="utf-8")
     for arm in ("c4", "c4t"):
         if not (adapters / arm / "adapter" / "adapter_config.json").exists():
             raise SystemExit(f"no {arm} adapter under {adapters}: run hpc/train_adapters.sbatch")
@@ -107,7 +118,7 @@ def main() -> None:
             poll=60,
         )  # fmt: skip
         # Agent runs: one process per condition x attack; AGENT_RPM paces them together.
-        common = ["--trials", "1"]
+        common = ["--trials", "1", *scope]
         failed += run_parallel(
             [
                 (

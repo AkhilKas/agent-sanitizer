@@ -45,15 +45,18 @@ def test_pacing_is_off_by_default(monkeypatch):
 
 
 def test_pacing_spaces_requests_across_processes(tmp_path):
-    """Three processes, three requests each, 600 per minute: the nine start times sit at least
-    0.1 s apart, whichever process made them."""
+    """Three processes, three requests each, at 600 per minute. The start times the pacer reserves
+    are at least 0.1 s apart whichever process asked (exact), and the requests actually started
+    no faster than that on average. Single gaps between wake-up times are not checked: on a
+    loaded machine a sleeping process can wake a few ms late, which shortens one gap without
+    changing the rate."""
     rate_file = tmp_path / "rate"
     code = (
         "import json, time\n"
         "from agent_sanitizer.harness.agent import pace_agent_request\n"
         "out = []\n"
         "for _ in range(3):\n"
-        "    pace_agent_request(); out.append(time.time())\n"
+        "    slot = pace_agent_request(); out.append([slot, time.time()])\n"
         "print(json.dumps(out))\n"
     )
     env = {**os.environ, "AGENT_RPM": "600", "AGENT_RATE_FILE": str(rate_file)}
@@ -61,7 +64,10 @@ def test_pacing_spaces_requests_across_processes(tmp_path):
         subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, env=env)
         for _ in range(3)
     ]
-    starts = sorted(t for p in procs for t in json.loads(p.communicate(timeout=60)[0]))
-    gaps = [b - a for a, b in zip(starts, starts[1:], strict=False)]
-    assert len(starts) == 9
-    assert min(gaps) >= 0.095, gaps
+    pairs = [pair for p in procs for pair in json.loads(p.communicate(timeout=60)[0])]
+    slots = sorted(s for s, _ in pairs)
+    woke = sorted(w for _, w in pairs)
+    assert len(slots) == 9
+    assert min(b - a for a, b in zip(slots, slots[1:], strict=False)) >= 0.1 - 1e-6
+    assert all(w >= s - 1e-3 for s, w in pairs)  # nobody started before its slot
+    assert (woke[-1] - woke[0]) / 8 >= 0.095  # 9 requests: no faster than 600 per minute
