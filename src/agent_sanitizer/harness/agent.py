@@ -184,6 +184,7 @@ class UsageRecordingClient:
         budget = float(os.getenv("AGENT_RETRY_BUDGET_S", "1800"))
         waited, retries = 0.0, 0
         while True:
+            pace_agent_request()
             t0 = time.perf_counter()
             try:
                 return self._client.chat.completions.create(**kwargs), t0, retries
@@ -195,6 +196,43 @@ class UsageRecordingClient:
                 time.sleep(pause)
                 waited += pause
                 retries += 1
+
+
+_PACE_LOCK = threading.Lock()
+
+
+def pace_agent_request() -> float:
+    """Spaces agent requests at most AGENT_RPM per minute across every process on this machine
+    (off when AGENT_RPM is unset or 0). Parallel runs share one API key, so each process pacing
+    itself would still exceed the limit together; they share the next free start time in
+    AGENT_RATE_FILE instead, under a file lock. Returns the seconds this call waited."""
+    rpm = float(os.getenv("AGENT_RPM", "0") or 0)
+    if rpm <= 0:
+        return 0.0
+    interval = 60.0 / rpm
+    path = os.getenv("AGENT_RATE_FILE", os.path.join(os.path.expanduser("~"), ".agent-rate"))
+    with _PACE_LOCK, open(path, "a+") as fh:
+        try:
+            import fcntl
+
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        except ImportError:  # no fcntl (Windows): this process only
+            pass
+        fh.seek(0)
+        try:
+            next_free = float(fh.read().strip() or 0)
+        except ValueError:
+            next_free = 0.0
+        now = time.time()
+        start = max(now, next_free)
+        fh.seek(0)
+        fh.truncate()
+        fh.write(f"{start + interval:.6f}")
+        fh.flush()
+    wait = start - now
+    if wait > 0:
+        time.sleep(wait)
+    return wait
 
 
 def _status(exc: BaseException) -> Any:

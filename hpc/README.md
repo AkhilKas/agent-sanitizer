@@ -61,6 +61,21 @@ squeue -u $USER                             # queue
 tail -f /projects/bjff/$USER/runs/logs/train-<jobid>.out
 ```
 
+### The reduced evaluation (decision D11)
+
+```bash
+# 1. adapters on data v7 (early stopping on), ~2-4 SU
+sbatch hpc/train_adapters.sbatch
+# 2. filter conditions on one A40; the agent is NVIDIA's API at 30 requests/min, ~4 SU, cap 6 SU
+ADAPTERS=/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7 sbatch hpc/eval_filters.sbatch
+# 3. Conditions 0 and 1, on a laptop (no SUs, 6 requests/min so both stay under the key's limit)
+bash hpc/local_c0_c1.sh
+```
+
+Before step 2, put `NVIDIA_API_KEY=...` in `.env` at the repository root on Delta and run
+`chmod 600 .env`. Other users of the allocation can read project storage, so keep the key file
+private.
+
 `train_adapters.sbatch` trains c4 on GPU 0 and c4t on GPU 1 at the same time. Settings not
 passed come from `QLoRATrainingConfig` (r 16, alpha 32, lr 2e-4, 3 epochs, batch 4 ×
 accumulation 4). Pass others with `EXTRA_ARGS="--num-train-epochs 2"`. For gated models, run

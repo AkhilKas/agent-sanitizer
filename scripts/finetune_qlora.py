@@ -291,6 +291,13 @@ def main(argv: list[str] | None = None) -> None:
         "--dry-run", action="store_true", help="build and tokenize data; no training"
     )
     parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=0,
+        help="stop after N epochs without a lower validation loss and keep the best epoch "
+        "(0, the default, trains every epoch and keeps the last)",
+    )
+    parser.add_argument(
         "--device",
         choices=["auto", "cuda", "mps", "cpu"],
         default="auto",
@@ -345,7 +352,7 @@ def main(argv: list[str] | None = None) -> None:
 
     import torch
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-    from transformers import Trainer, TrainingArguments
+    from transformers import EarlyStoppingCallback, Trainer, TrainingArguments
 
     device = resolve_device(args.device)
     settings = device_settings(device)
@@ -383,6 +390,9 @@ def main(argv: list[str] | None = None) -> None:
 
     per_step = cfg.per_device_train_batch_size * cfg.gradient_accumulation_steps
     total_steps = -(-len(train_tok) // per_step) * cfg.num_train_epochs
+    early_stop = bool(val_tok) and args.early_stopping_patience > 0
+    if args.early_stopping_patience > 0 and not val_tok:
+        print("NOTE: --early-stopping-patience needs validation data; training all epochs")
     training_args = TrainingArguments(
         output_dir=str(out_dir),
         num_train_epochs=cfg.num_train_epochs,
@@ -405,6 +415,10 @@ def main(argv: list[str] | None = None) -> None:
         report_to="none",
         seed=cfg.seed,
         remove_unused_columns=False,
+        # With early stopping, the saved adapter is the epoch with the lowest validation loss.
+        load_best_model_at_end=early_stop,
+        metric_for_best_model="eval_loss" if early_stop else None,
+        greater_is_better=False if early_stop else None,
     )
     trainer = Trainer(
         model=model,
@@ -412,6 +426,7 @@ def main(argv: list[str] | None = None) -> None:
         train_dataset=train_tok,
         eval_dataset=val_tok or None,
         data_collator=PadCollator(tokenizer.pad_token_id),
+        callbacks=[EarlyStoppingCallback(args.early_stopping_patience)] if early_stop else None,
     )
     result = trainer.train()
 
@@ -437,6 +452,12 @@ def main(argv: list[str] | None = None) -> None:
         "precision": settings["precision"],
         "optim": settings["optim"],
         "train_metrics": result.metrics,
+        "early_stopping": {
+            "patience": args.early_stopping_patience if early_stop else 0,
+            "epochs_run": trainer.state.epoch,
+            "best_eval_loss": trainer.state.best_metric,
+            "best_checkpoint": trainer.state.best_model_checkpoint,
+        },
         "eval_metrics": trainer.evaluate() if val_tok else None,
     }
     (out_dir / "run_info.json").write_text(

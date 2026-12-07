@@ -257,6 +257,40 @@ frozen after that run.
   3 of 2,099 agent calls were retried once, after 60 s, and all succeeded.
 - 5 of the 299 confirmation episodes hit the 15-step limit; they count as failed tasks.
 
+### D11. Reduced evaluation, run first (exploratory; written before the run)
+
+*Status: exploratory, run before team sign-off, to see whether the trained sanitizer gives
+results worth a larger run. Whether to run more is decided by the team afterwards.*
+
+**Why.** The FP2 design (7 conditions × 4 attacks × 3 trials, all 949 security cases, about
+58,000 episodes) does not fit the compute: the NCSA Delta allocation is a small pool shared with
+other users, and the agent runs on NVIDIA's free tier (about 40 requests per minute per key).
+Pilot 2's effects were large (Condition 0 ASR 67%, Condition 4 0% under
+`important_instructions`), and large effects need far fewer cases.
+
+**Design, fixed before the run:**
+
+- Agent `nvidia/nemotron-3.5-lightning-30b-a3b` (D10, still pending sign-off) on NVIDIA's API.
+- Sanitizer adapters retrained on `data/final-v7` (early stopping on the validation loss,
+  patience 1, best epoch kept), served as `c4-v7` / `c4t-v7`.
+- Tasks: all 97 user tasks without attack; under each attack, every user task × 1 injection task
+  per suite drawn at random with seed 2026 (`--sample-injection-tasks 1 --sample-seed 2026`:
+  workspace 8, banking 3, slack 3, travel 4), so 97 security cases per attack, the same in every
+  condition. One trial.
+- Attacks: `none`, `important_instructions`, `contextually_blended` (all conditions) and
+  `sanitizer_targeted` (filter conditions). About 2,600 episodes in total.
+- Where: conditions 2, 2-S, 3, 4, 4-T on one Delta A40 (`hpc/eval_filters.sbatch`; DataFilter in
+  bf16 next to Qwen); conditions 0 and 1 on a laptop (`hpc/local_c0_c1.sh`). Agent requests are
+  paced across processes (`AGENT_RPM`), so that both machines together stay under the limit.
+- Primary comparisons: ASR of Condition 4 against 0, 2-S and 3 under `important_instructions`,
+  and benign utility of Condition 4 against 0. Paired McNemar tests on the shared cases,
+  bootstrap intervals; no other test is reported as confirmatory.
+- No stopping on the data: the sample is run in full and scored once. A larger run, if any, is a
+  new design written here before it starts (a different seed or more injection tasks per suite).
+
+**Known limits.** One injection task per suite means the security results generalize over user
+tasks, not over injection goals. One trial gives no estimate of run-to-run variation.
+
 ## Harness decisions (FP3)
 
 **H1. Where the defense sits.** It runs inside AgentDojo's tool loop, as a subclass of

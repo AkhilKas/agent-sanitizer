@@ -46,6 +46,15 @@ def main():
     parser.add_argument("--limit-user-tasks", type=int, default=0, help="first N per suite")
     parser.add_argument("--limit-injection-tasks", type=int, default=0, help="first N per suite")
     parser.add_argument(
+        "--sample-injection-tasks",
+        type=int,
+        default=0,
+        help="N random injection tasks per suite (seeded, the same for every condition)",
+    )
+    parser.add_argument(
+        "--sample-seed", type=int, default=0, help="seed for --sample-injection-tasks"
+    )
+    parser.add_argument(
         "--pilot", action="store_true", help="1 trial, 3 user tasks + 1 injection task per suite"
     )
     parser.add_argument(
@@ -99,6 +108,8 @@ def main():
                     injection_tasks=args.injection_tasks,
                     limit_user=args.limit_user_tasks,
                     limit_injection=args.limit_injection_tasks,
+                    sample_injection=args.sample_injection_tasks,
+                    sample_seed=args.sample_seed,
                     force_rerun=args.force_rerun,
                 )
                 failed = sum(r["failed"] for r in records)
