@@ -1,0 +1,67 @@
+# NCSA Delta: train and screen sanitizer models
+
+Delta (ACCESS allocation `bjff-delta-gpu`) replaces Kaggle's T4s for training: A40 and A100
+GPUs support bf16, so the T4 workarounds (fp16, batch 1) are not needed. Jobs run through
+Slurm. Submit them from the repository root on a login node.
+
+## Budget
+
+The allocation is small: **100 SU in total, 74 left on 2026-12-07**, and it is shared. One SU is
+one A100 GPU-hour. Other partitions use a charge factor:
+
+| Partition | GPU | Charge per GPU-hour | Use it for |
+|---|---|---|---|
+| `gpuA40x4` | A40, 48 GB | 0.5 | training, the model sweep, the smoke test (default here) |
+| `gpuA100x4` | A100, 40 GB | 1.0 | only if A40s queue for long |
+| `gpuH200x8` | H200, 141 GB | 3.0 | avoid |
+| `*-interactive` | | higher | avoid, except for short tests |
+
+Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
+
+| Job | GPUs | Estimate |
+|---|---|---|
+| `smoke.sbatch` | 1 A40, ~30 min | ~0.3 SU |
+| `train_adapters.sbatch`, Qwen3-4B on v7 (3,265 examples) | 2 A40 | ~2–4 SU |
+| the same for each extra base model in the sweep | 2 A40 | ~2–4 SU each |
+| the full AgentDojo study with a locally served agent | | likely over 100 SU: plan it separately |
+
+Check what a job cost with `accounts` (balance) and
+`jobcharge bjff-delta-gpu -d <days>`. Cancel a stuck job with `scancel <jobid>`.
+
+## One-time setup (login node, no SUs)
+
+```bash
+mkdir -p /projects/bjff/$USER && cd /projects/bjff/$USER
+git clone https://github.com/AkhilKas/agent-sanitizer.git   # private: needs a GitHub token or SSH key
+cd agent-sanitizer
+bash hpc/setup.sh
+```
+
+Everything goes under `/projects/bjff/$USER` (500 GB), not `$HOME` (100 GB):
+
+| Path | What |
+|---|---|
+| `agent-sanitizer/` | the code (`git pull` to update) |
+| `venv-train/`, `venv-serve/` | Python 3.12 environments: QLoRA training, and vLLM + the harness (vLLM pins its own torch) |
+| `hf/` | Hugging Face model cache (`HF_HOME`) |
+| `runs/<tag>/` | adapters, run info, logs; `runs/logs/` holds the Slurm output |
+
+`hpc/env.sh` sets these paths. Every job sources it.
+
+## Jobs
+
+```bash
+sbatch hpc/smoke.sbatch                     # first: QLoRA on 32 samples + vLLM serves the adapter
+sbatch hpc/train_adapters.sbatch            # c4 + c4t, Qwen3-4B-Instruct-2507, data/final-v7
+BASE_MODEL=<hf-id> TAG=<name> sbatch hpc/train_adapters.sbatch   # one base model of the sweep
+squeue -u $USER                             # queue
+tail -f /projects/bjff/$USER/runs/logs/train-<jobid>.out
+```
+
+`train_adapters.sbatch` trains c4 on GPU 0 and c4t on GPU 1 at the same time. Settings not
+passed come from `QLoRATrainingConfig` (r 16, alpha 32, lr 2e-4, 3 epochs, batch 4 ×
+accumulation 4). Pass others with `EXTRA_ARGS="--num-train-epochs 2"`. For gated models, run
+`huggingface-cli login` once on a login node.
+
+The vLLM helpers in `agent_sanitizer.serving.vllm_procs` work here unchanged (process-group
+start and stop, readiness check, parallel runs). The smoke test uses them.
