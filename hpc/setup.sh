@@ -26,5 +26,5 @@ done
 "${SAN_ROOT}/venv-train/bin/python" -c "import torch, transformers, peft, bitsandbytes as b; print('train:', torch.__version__, transformers.__version__, peft.__version__, b.__version__)"
 "${SAN_ROOT}/venv-serve/bin/python" -c "import vllm, agentdojo, importlib.metadata as m; print('serve: vllm', vllm.__version__, 'agentdojo', m.version('agentdojo'))"
 echo
-echo "Done. Next: sbatch hpc/smoke.sbatch   (about 0.3 SU on an A40)"
+echo "Done. Next: sbatch hpc/smoke.sbatch   (about 0.4 SU on an A40, ~45 min the first time)"
 echo "Model downloads go to ${HF_HOME}. For gated models: huggingface-cli login (token stored there)."
