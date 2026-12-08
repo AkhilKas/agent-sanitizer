@@ -28,6 +28,14 @@ Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
 | the full FP2 study (~58,000 episodes) with a locally served agent | | over 100 SU: not feasible here |
 | a reduced, pre-registered evaluation (~4,500 episodes) | | ~5–20 SU: agree on it first |
 
+**Keep CPU and memory within one GPU's share.** An A40 node has 4 GPUs, 64 cores and 256 GB of
+memory, so a GPU's share is 16 cores and about 64 GB. A larger request makes the job harder to
+place, and seems to be billed as more GPUs: a smoke job asking for 96 GB showed `billing=768` in
+`scontrol show job`. The jobs here ask for at most 8 CPUs and 56 GB per GPU. This allocation's
+fair-share priority is low, so a small, short request also starts sooner, because the scheduler
+can fit it into gaps between larger jobs (backfill). Override for a single job with, for example,
+`sbatch --mem=48g hpc/smoke.sbatch`.
+
 Check what a job cost with `accounts` (balance) and
 `jobcharge bjff-delta-gpu -d <days>`. Cancel a stuck job with `scancel <jobid>`.
 
