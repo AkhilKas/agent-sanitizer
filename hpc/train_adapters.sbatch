@@ -17,8 +17,8 @@
 #SBATCH --partition=gpuA40x4
 #SBATCH --nodes=1
 #SBATCH --gpus-per-node=2
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=120g
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=112g
 #SBATCH --time=04:00:00
 #SBATCH --output=/projects/bjff/%u/runs/logs/train-%j.out
 set -euo pipefail

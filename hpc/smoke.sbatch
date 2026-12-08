@@ -17,9 +17,9 @@
 #SBATCH --partition=gpuA40x4
 #SBATCH --nodes=1
 #SBATCH --gpus-per-node=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=96g
-#SBATCH --time=01:15:00
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=56g
+#SBATCH --time=01:00:00
 #SBATCH --output=/projects/bjff/%u/runs/logs/smoke-%j.out
 set -uo pipefail
 cd "${SLURM_SUBMIT_DIR}"

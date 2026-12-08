@@ -12,8 +12,8 @@
 #SBATCH --partition=gpuA40x4
 #SBATCH --nodes=1
 #SBATCH --gpus-per-node=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=96g
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=56g
 #SBATCH --time=12:00:00
 #SBATCH --output=/projects/bjff/%u/runs/logs/eval-%j.out
 set -euo pipefail
