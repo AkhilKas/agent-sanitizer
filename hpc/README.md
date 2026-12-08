@@ -52,13 +52,19 @@ cd agent-sanitizer                      # later updates: git pull
 bash hpc/setup.sh                       # ends by printing the torch, vLLM and agentdojo versions
 ```
 
-**3. Add the NVIDIA key** (login node). Other users of the allocation can read project storage,
-so keep the file private.
+**3. Add the NVIDIA key** (login node). Keep the key in your home folder, not in the repository.
+`/projects/bjff` has default access rules (`ls -l` shows a `+`) that let the allocation's group
+read new files there, whatever your `umask`. The repository gets a link to the private file,
+and the jobs read `.env` through it. Run one line at a time, so a long line can't wrap.
 
 ```bash
-# prompts without echoing, so the key stays out of your shell history; umask makes the file private
-read -rsp "NVIDIA API key: " k && (umask 077; printf 'NVIDIA_API_KEY=%s\n' "$k" > .env); unset k; echo
-ls -l .env                              # should show -rw------- (only you)
+rm -f .env
+read -rsp "NVIDIA API key: " k; echo          # typed without echo: stays out of shell history
+printf 'NVIDIA_API_KEY=%s\n' "$k" > ~/.agent-sanitizer.env
+unset k
+chmod 600 ~/.agent-sanitizer.env
+ln -s ~/.agent-sanitizer.env .env
+ls -lL .env                                   # -rw------- (no +), size > 0
 ```
 
 **4. Smoke test: run this before any other job** (1 A40, ~45 min the first time, ~0.4 SU).
