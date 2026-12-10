@@ -112,7 +112,9 @@ train() {  # train <arm> <out-dir> [extra args...]
 }
 evaluate() {  # evaluate <out> <adapters> <conditions> [env...]
   local out="$1" adapters="$2" conditions="$3"; shift 3
-  env OUT="$out" ADAPTERS="$adapters" CONDITIONS="$conditions" SANITIZER_BASE_MODEL="$BASE_MODEL" \
+  # PATH: eval_filters.py starts the servers with the `vllm` command from venv-serve
+  env PATH="$ROOT/venv-serve/bin:$PATH" \
+    OUT="$out" ADAPTERS="$adapters" CONDITIONS="$conditions" SANITIZER_BASE_MODEL="$BASE_MODEL" \
     C4_NAME=gemma-c4 C4T_NAME=gemma-c4t SPLIT_SUITES=1 "$@" "$SERVE_PY" hpc/eval_filters.py
 }
 
