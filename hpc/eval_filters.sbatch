@@ -6,6 +6,11 @@
 #
 #   ADAPTERS=/projects/bjff/$USER/runs/<train-tag> sbatch hpc/eval_filters.sbatch
 #
+# Condition 3 (DataFilter) alone needs no adapters and fits 1-hour interactive pieces; resubmit
+# until all its episodes are done (about 2 pieces with SPLIT_SUITES=1):
+#   CONDITIONS=3 COMPONENTS=0 SPLIT_SUITES=1 sbatch --partition=gpuA40x4-interactive \
+#     --time=01:00:00 hpc/eval_filters.sbatch
+#
 # Needs NVIDIA_API_KEY in the repository's .env (chmod 600) on Delta.
 #SBATCH --job-name=san-eval
 #SBATCH --account=bjff-delta-gpu
@@ -20,7 +25,10 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
 source hpc/env.sh serve
 
-export ADAPTERS="${ADAPTERS:?set ADAPTERS to the training output folder (with c4/ and c4t/)}"
+export CONDITIONS="${CONDITIONS:-2 2-S 3 4 4-T}"
+if [ "${CONDITIONS}" != "3" ]; then
+  export ADAPTERS="${ADAPTERS:?set ADAPTERS to the training output folder (with c4/ and c4t/)}"
+fi
 export AGENT_MODEL="${AGENT_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}"
 export SAMPLE_INJECTION="${SAMPLE_INJECTION:-1}"
 export SAMPLE_SEED="${SAMPLE_SEED:-2026}"
@@ -29,5 +37,5 @@ export OUT="${OUT:-${SAN_RUNS}/eval-reduced-k${SAMPLE_INJECTION}-s${SAMPLE_SEED}
 # run (hpc/local_c0_c1.sh uses 6). The pacing is shared by every process on this node.
 export AGENT_RPM="${AGENT_RPM:-30}"
 export AGENT_RATE_FILE="${AGENT_RATE_FILE:-/tmp/agent-rate-${SLURM_JOB_ID}}"
-echo "agent ${AGENT_MODEL}, adapters ${ADAPTERS}, out ${OUT}, ${AGENT_RPM}/min, commit $(git rev-parse --short HEAD)"
+echo "conditions ${CONDITIONS}, agent ${AGENT_MODEL}, adapters ${ADAPTERS:-none}, out ${OUT}, ${AGENT_RPM}/min, commit $(git rev-parse --short HEAD)"
 python hpc/eval_filters.py
