@@ -2,8 +2,14 @@
 
 Decision D12 in `docs/DECISIONS.md`. `hpc/cloud_gemma.sh` does everything on one machine:
 smoke test, training of both Gemma adapters, all seven conditions, scoring, and a results archive.
-It runs unattended, so you can disconnect. Expect about 12–16 hours on an L40S; check the hourly
-price in the Brev console. Replace `<instance>` with your instance's name.
+It runs unattended, so you can disconnect. Expect about 12–16 hours on an L40S; the Brev console's
+balance shows the burn rate and the hours left. Replace `<instance>` with your instance's name.
+
+Everything lives under `~/workspace`, the folder Brev keeps when an instance is stopped. If the
+credits run out, Brev pauses a *stoppable* instance (and deletes one that is not), so pick a
+stoppable type (`S` in `brev search --gpu-name L40S`) or keep the balance topped up. After a
+pause: add credits, `brev start <instance>`, and rerun step 5; finished work is kept (training
+resumes from its last checkpoint, at most 50 steps back; finished episodes are skipped).
 
 ## 1. On your computer: the agent key
 
@@ -40,8 +46,8 @@ brev shell <instance>
 ```
 
 ```bash
-mkdir -p ~/agent-sanitizer && tar -xzf ~/agent-sanitizer.tgz -C ~/agent-sanitizer && mv ~/COMMIT ~/agent-sanitizer/
-cd ~/agent-sanitizer
+mkdir -p ~/workspace/agent-sanitizer && tar -xzf ~/agent-sanitizer.tgz -C ~/workspace/agent-sanitizer && mv ~/COMMIT ~/workspace/agent-sanitizer/
+cd ~/workspace/agent-sanitizer
 ```
 
 Add the key; it is typed without showing. Run one line at a time.
@@ -57,21 +63,21 @@ ls -l .env
 ## 5. On the machine: run it
 
 ```bash
-cd ~/agent-sanitizer
-nohup bash hpc/cloud_gemma.sh > ~/gemma.log 2>&1 &
+cd ~/workspace/agent-sanitizer
+ROOT=~/workspace nohup bash hpc/cloud_gemma.sh >> ~/workspace/gemma.log 2>&1 &
 ```
 
 Watch the first stages (Ctrl-C stops watching, not the run). The smoke test should print
 `SMOKE PASSED` within about 30 minutes, with `agent hosts {'DeepInfra': ...}`:
 
 ```bash
-tail -f ~/gemma.log
+tail -f ~/workspace/gemma.log
 ```
 
 You can now disconnect. Later, to see where it is:
 
 ```bash
-grep -E "== |PASSED|FAILED|DONE|epochs_run" ~/gemma.log
+grep -E "== |PASSED|FAILED|DONE|epochs_run" ~/workspace/gemma.log
 ```
 
 If it stopped with `FAILED at stage ...`, fix the cause and start it again with the same `nohup`
@@ -80,7 +86,7 @@ command: finished work is kept.
 ## 6. On your computer: copy the results, then stop paying
 
 ```bash
-scp <instance>:~/gemma-results.tgz ~/Downloads/
+scp <instance>:~/workspace/gemma-results.tgz ~/Downloads/
 ```
 
 ```bash
