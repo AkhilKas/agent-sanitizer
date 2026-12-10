@@ -23,7 +23,7 @@
 #
 # Agent endpoint, from .env (chmod 600):
 #   AGENT_PROVIDER=openrouter  OPENROUTER_API_KEY=...   nvidia/nemotron-3.5-lightning, pinned to
-#                                                        DeepInfra bf16 (default)
+#                                                        CoreWeave bf16 (default)
 #   AGENT_PROVIDER=nvidia      NVIDIA_API_KEY=...       the free API (30/min); baselines reused
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -58,8 +58,10 @@ case "$PROVIDER" in
     [ -n "${OPENROUTER_API_KEY:-}" ] || fail 0 "OPENROUTER_API_KEY missing in .env"
     export NVIDIA_API_KEY="$OPENROUTER_API_KEY" NVIDIA_BASE_URL="https://openrouter.ai/api/v1"
     export AGENT_MODEL="${AGENT_MODEL:-nvidia/nemotron-3.5-lightning}"
-    # Every request to one host at bf16, and only to hosts that support every parameter we send
-    pin='{"provider": {"order": ["deepinfra/bf16"], "allow_fallbacks": false, "require_parameters": true}}'
+    # Every request to one host, at bf16 only, and only if it supports every parameter we send. If
+    # the host stops serving bf16, requests fail instead of silently moving to another precision
+    # (DeepInfra switched this model from bf16 to fp4 on 2026-12-10).
+    pin='{"provider": {"only": ["coreweave"], "quantizations": ["bf16"], "allow_fallbacks": false, "require_parameters": true}}'
     export AGENT_EXTRA_BODY="${AGENT_EXTRA_BODY:-$pin}"
     export AGENT_RPM="${AGENT_RPM:-120}"
     RERUN_BASELINES="${RERUN_BASELINES:-1}" ;;

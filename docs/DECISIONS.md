@@ -310,8 +310,11 @@ built on another model family. It does not replace D11.*
 - Everything else as D11: the same tasks (seed 2026, 1 injection task per suite), attacks, one
   trial and the same primary comparisons (ASR of Condition 4 against 0, 2-S and 3 under
   `important_instructions`; benign utility of Condition 4 against 0), reported as exploratory.
-- Agent: `nvidia/nemotron-3.5-lightning` through OpenRouter, every request pinned to DeepInfra in
-  bf16 (`AGENT_EXTRA_BODY`, no fallbacks; the answering host is logged per call). Because the
+- Agent: `nvidia/nemotron-3.5-lightning` through OpenRouter, every request pinned to one host in
+  bf16 (`AGENT_EXTRA_BODY`: `only` CoreWeave, `quantizations` bf16, no fallbacks; the answering
+  host is logged per call). Planned as DeepInfra bf16, but on 2026-12-10, before any episode ran,
+  DeepInfra's endpoint changed to fp4, leaving CoreWeave the only bf16 host; with the
+  quantization filter, a further change on its side makes requests fail rather than switch. Because the
   host differs from D11's NVIDIA API, Conditions 0, 1 and 3 are rerun through the same host, so
   all seven conditions of this study share one agent setup. Comparisons across D11 and D12
   differ in two things (sanitizer and agent host) and are descriptive only.
