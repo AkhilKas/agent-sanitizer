@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # The Gemma 4 sanitizer study on ONE rented bf16 GPU (e.g. a Brev L40S, 44-48 GB), unattended:
 #
-#   cd ~/agent-sanitizer && nohup bash hpc/cloud_gemma.sh > ~/gemma.log 2>&1 &
-#   tail -f ~/gemma.log                      # safe to disconnect; rerunning resumes every stage
+#   cd ~/workspace/agent-sanitizer
+#   ROOT=~/workspace nohup bash hpc/cloud_gemma.sh >> ~/workspace/gemma.log 2>&1 &
+#   tail -f ~/workspace/gemma.log            # safe to disconnect; rerunning resumes every stage
+# ROOT holds the environments, model cache, runs and the results archive (default $HOME); on Brev
+# use ~/workspace, which survives a stop.
 #
 # Stages (each skips work already done, so a rerun after a failure or a reboot continues):
 #   0  checks: a bf16 GPU, the agent key in .env
@@ -162,4 +165,4 @@ say "STAGE 6: score, check, pack"
 "$SERVE_PY" scripts/check_eval.py --results "$OUT" | tail -8 || true
 tar -czf "$ROOT/gemma-results.tgz" --exclude='checkpoint-*' -C "$RUNS" "$(basename "$OUT")" "$TAG"
 ls -lh "$ROOT/gemma-results.tgz"
-echo "ALL STAGES DONE. Copy ~/gemma-results.tgz off the machine, then stop and delete it."
+echo "ALL STAGES DONE. Copy $ROOT/gemma-results.tgz off the machine, then stop and delete it."
