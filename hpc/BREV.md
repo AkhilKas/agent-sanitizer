@@ -1,0 +1,94 @@
+# Gemma 4 sanitizer study on a rented GPU (Brev L40S)
+
+Decision D12 in `docs/DECISIONS.md`. `hpc/cloud_gemma.sh` does everything on one machine:
+smoke test, training of both Gemma adapters, all seven conditions, scoring, and a results archive.
+It runs unattended, so you can disconnect. Expect about 12–16 hours on an L40S; check the hourly
+price in the Brev console. Replace `<instance>` with your instance's name.
+
+## 1. On your computer: the agent key
+
+Create a dedicated OpenRouter key with a spending limit (OpenRouter → Keys → Create, limit
+about $15). The agent costs about $5 for the whole study.
+
+## 2. On your computer: start the machine
+
+In the Brev console (https://brev.nvidia.com/environment/new): **1 × L40S**, an Ubuntu image
+with CUDA (VM mode), at least **150 GB** of disk. Then install the Brev CLI and connect:
+
+```bash
+brew install brevdev/homebrew-brev/brev
+brev login
+brev ls
+brev refresh
+```
+
+## 3. On your computer: copy the code
+
+The repository is private, so copy a snapshot of the current commit:
+
+```bash
+cd ~/Documents/northeastern/CS-6983/final-project/agent-sanitizer
+git rev-parse HEAD > /tmp/COMMIT
+git archive --format=tar.gz -o /tmp/agent-sanitizer.tgz HEAD
+scp /tmp/agent-sanitizer.tgz /tmp/COMMIT <instance>:~/
+```
+
+## 4. On the machine: unpack and add the key
+
+```bash
+brev shell <instance>
+```
+
+```bash
+mkdir -p ~/agent-sanitizer && tar -xzf ~/agent-sanitizer.tgz -C ~/agent-sanitizer && mv ~/COMMIT ~/agent-sanitizer/
+cd ~/agent-sanitizer
+```
+
+Add the key; it is typed without showing. Run one line at a time.
+
+```bash
+read -rsp "OpenRouter API key: " k; echo
+printf 'AGENT_PROVIDER=openrouter\nOPENROUTER_API_KEY=%s\n' "$k" > .env
+unset k
+chmod 600 .env
+ls -l .env
+```
+
+## 5. On the machine: run it
+
+```bash
+cd ~/agent-sanitizer
+nohup bash hpc/cloud_gemma.sh > ~/gemma.log 2>&1 &
+```
+
+Watch the first stages (Ctrl-C stops watching, not the run). The smoke test should print
+`SMOKE PASSED` within about 30 minutes, with `agent hosts {'DeepInfra': ...}`:
+
+```bash
+tail -f ~/gemma.log
+```
+
+You can now disconnect. Later, to see where it is:
+
+```bash
+grep -E "== |PASSED|FAILED|DONE|epochs_run" ~/gemma.log
+```
+
+If it stopped with `FAILED at stage ...`, fix the cause and start it again with the same `nohup`
+command: finished work is kept.
+
+## 6. On your computer: copy the results, then stop paying
+
+```bash
+scp <instance>:~/gemma-results.tgz ~/Downloads/
+```
+
+```bash
+brev stop <instance>
+```
+
+Once the archive is safely copied, delete the machine (a stopped one still bills for storage):
+
+```bash
+brev delete <instance>
+```
