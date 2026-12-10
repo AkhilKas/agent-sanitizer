@@ -136,7 +136,8 @@ hosts = collections.Counter(
     for l in open(f) if '"agent_llm"' in l
 )
 print(f"{len(rows)} run records, failed {len(failed)}, agent hosts {dict(hosts)}")
-assert len(rows) == 4 and not failed, failed
+# 4 attacked episodes plus the 4 injection-capability checks (one per condition)
+assert len(rows) == 8 and not failed, failed
 EOF
   touch "$SMOKE_DIR/PASSED"
 fi
