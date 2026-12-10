@@ -121,6 +121,17 @@ The adapters land in `/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7/
 ADAPTERS=/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7 sbatch hpc/eval_filters.sbatch
 ```
 
+**Condition 3 (DataFilter) on its own** needs no adapters, so it can run before they are
+copied over, in 1-hour interactive pieces. DataFilter then has the GPU to itself, the component
+eval is skipped (already done), and one agent process runs per attack and suite (16), so the run
+is limited by the agent rate rather than latency. About 392 episodes: ~1.5–2 h of agent time,
+2–3 pieces, ~2–3 SU. Resubmit the same command until the log's final score table shows C3 under
+all 4 attacks:
+
+```bash
+CONDITIONS=3 COMPONENTS=0 SPLIT_SUITES=1 sbatch --partition=gpuA40x4-interactive --time=01:00:00 hpc/eval_filters.sbatch
+```
+
 Results go to `/projects/bjff/$USER/runs/eval-reduced-k1-s2026/`. If the job is cut off,
 resubmit the same command: finished episodes are kept. Conditions 0 and 1 run off Delta, on a
 laptop (`bash hpc/local_c0_c1.sh`, no SUs).
