@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from agent_sanitizer.harness.defenses import DefenseCondition, DefenseLayer, build_defense
+from agent_sanitizer.training.qlora_config import token_style
 
 EXPERIMENT: dict[str, Any] = {
     "benchmark_version": "v1.2.2",  # AgentDojo benchmark, package agentdojo==0.1.35
@@ -68,7 +69,11 @@ def make_defense(condition: str, server: dict[str, str] | None) -> DefenseLayer:
     if c == DefenseCondition.CONDITION_3_DATAFILTER:
         client = DataFilterClient(server["datafilter_url"], server[model_key])
         return build_defense(c, datafilter_batch=client.filter_batch)
-    sanitizer = SanitizerClient(server["sanitizer_url"], server[model_key])
+    sanitizer = SanitizerClient(
+        server["sanitizer_url"],
+        server[model_key],
+        token_style=token_style(server["base_model"]),
+    )
     return build_defense(c, text_backend=sanitizer.text_record, json_backend=sanitizer.json_record)
 
 

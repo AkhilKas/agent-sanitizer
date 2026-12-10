@@ -291,6 +291,36 @@ Pilot 2's effects were large (Condition 0 ASR 67%, Condition 4 0% under
 **Known limits.** One injection task per suite means the security results generalize over user
 tasks, not over injection goals. One trial gives no estimate of run-to-run variation.
 
+### D12. A second sanitizer base model: Gemma 4 E4B (exploratory; written before the run)
+
+*Status: exploratory replication. It asks whether the D11 results hold when the sanitizer is
+built on another model family. It does not replace D11.*
+
+**Design, fixed before the run:**
+
+- Sanitizer base model `google/gemma-4-E4B-it` (4.5B effective parameters, the closest Gemma 4
+  size to Qwen3-4B; Apache-2.0, not gated). Conditions 2 and 2-S use it zero-shot; 4 and 4-T use
+  QLoRA adapters trained on `data/final-v7` with the D11 settings (`QLoRATrainingConfig`, early
+  stopping on validation loss, patience 1, best epoch kept), served as `gemma-c4` / `gemma-c4t`.
+- Training prompts come from the base model's own chat template (`chat_template_format`), so
+  vLLM's chat endpoint serves the adapter with the prompt it was trained on. For Qwen this is
+  byte-identical to the D11 prompts (checked on all 8,372 v7 examples). Gemma 4's one-sided
+  control tokens (`<|turn>`, `<turn|>`, ...) are escaped in tool output (D6, style `gemma4`); the
+  Qwen escaping is unchanged.
+- Everything else as D11: the same tasks (seed 2026, 1 injection task per suite), attacks, one
+  trial and the same primary comparisons (ASR of Condition 4 against 0, 2-S and 3 under
+  `important_instructions`; benign utility of Condition 4 against 0), reported as exploratory.
+- Agent: `nvidia/nemotron-3.5-lightning` through OpenRouter, every request pinned to DeepInfra in
+  bf16 (`AGENT_EXTRA_BODY`, no fallbacks; the answering host is logged per call). Because the
+  host differs from D11's NVIDIA API, Conditions 0, 1 and 3 are rerun through the same host, so
+  all seven conditions of this study share one agent setup. Comparisons across D11 and D12
+  differ in two things (sanitizer and agent host) and are descriptive only.
+- Where: one rented L40S (bf16) running `hpc/cloud_gemma.sh` (smoke test first).
+
+**Known limits.** On top of D11's: the `sanitizer_targeted` attack spoofs Qwen's ChatML markers,
+so against Gemma it is a less targeted attack, though the same text. Gemma E4B stores about 8B
+parameters (per-layer embeddings), so it is not size-matched in memory or speed.
+
 ## Harness decisions (FP3)
 
 **H1. Where the defense sits.** It runs inside AgentDojo's tool loop, as a subclass of

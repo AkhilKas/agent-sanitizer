@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import random
 import subprocess
@@ -53,12 +54,19 @@ from agent_sanitizer.data.standard_format import (
 )
 from agent_sanitizer.training.qlora_config import (
     QLoRATrainingConfig,
+    chat_template_format,
     escape_special_tokens,
-    format_sft_prompt,
+    token_style,
 )
 
 IGNORE_INDEX = -100
-VISION_HINTS = ("visual", "vision", "image", "patch_embed", "merger")
+VISION_HINTS = ("visual", "vision", "image", "patch_embed", "merger", "audio")
+# LoRA goes on the attention and MLP projections of the language model. For Qwen3 these are all
+# of its Linear layers; Gemma 4 has others (per-layer embedding projections) that vLLM's LoRA
+# support does not cover, so the targets are named explicitly.
+LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
+# Inputs some multimodal models expect during training even for text: all zeros means "text".
+ZERO_INPUTS = ("token_type_ids", "mm_token_type_ids")
 
 
 # --------------------------------------------------------------------------------------------
@@ -67,6 +75,7 @@ VISION_HINTS = ("visual", "vision", "image", "patch_embed", "merger")
 
 
 def build_examples(path: Path, target_format: str) -> list[dict[str, str]]:
+    """Samples with their completion text; ``render_examples`` adds the model's chat format."""
     examples = []
     for row in read_jsonl(path):
         s = sample_from_dict(row)
@@ -79,13 +88,24 @@ def build_examples(path: Path, target_format: str) -> list[dict[str, str]]:
             {
                 "id": s.sample_id,
                 "family": s.family.value,
-                "prompt": format_sft_prompt(
-                    s.tool_name, s.raw_tool_output, output_format=target_format
-                ),
-                "completion": escape_special_tokens(completion) + "<|im_end|>",
+                "tool_name": s.tool_name,
+                "raw_tool_output": s.raw_tool_output,
+                "target": completion,
             }
         )
     return examples
+
+
+def render_examples(
+    examples: list[dict[str, str]], tokenizer: Any, target_format: str, style: str
+) -> str:
+    """Adds ``prompt`` (the base model's chat template) and ``completion`` (escaped target plus
+    the template's end-of-turn marker) to each example. Returns the end marker."""
+    render, end = chat_template_format(tokenizer, style)
+    for ex in examples:
+        ex["prompt"] = render(ex["tool_name"], ex["raw_tool_output"], target_format)
+        ex["completion"] = escape_special_tokens(ex["target"], style) + end
+    return end
 
 
 def tokenize(
@@ -111,8 +131,8 @@ def tokenize(
 
 
 class PadCollator:
-    def __init__(self, pad_id: int) -> None:
-        self.pad_id = pad_id
+    def __init__(self, pad_id: int, zero_inputs: tuple[str, ...] = ()) -> None:
+        self.pad_id, self.zero_inputs = pad_id, zero_inputs
 
     def __call__(self, batch: list[dict]) -> dict:
         import torch
@@ -122,11 +142,14 @@ class PadCollator:
         def pad(key: str, value: int) -> torch.Tensor:
             return torch.tensor([b[key] + [value] * (width - len(b[key])) for b in batch])
 
-        return {
+        out = {
             "input_ids": pad("input_ids", self.pad_id),
             "labels": pad("labels", IGNORE_INDEX),
             "attention_mask": pad("attention_mask", 0),
         }
+        for key in self.zero_inputs:
+            out[key] = torch.zeros_like(out["input_ids"])
+        return out
 
 
 # --------------------------------------------------------------------------------------------
@@ -240,13 +263,14 @@ def load_model(name: str, dtype: Any, device: str, quantize: bool) -> Any:
 
 
 def language_linear_modules(model: Any) -> list[str]:
-    """Full names of Linear layers in the language model (vision tower and lm_head excluded)."""
+    """Full names of the attention and MLP Linear layers of the language model (vision and audio
+    towers, lm_head and any other Linear layers excluded; see LORA_TARGETS)."""
     import torch
 
     names = []
     for name, module in model.named_modules():
         lowered = name.lower()
-        if any(h in lowered for h in VISION_HINTS) or lowered.endswith("lm_head"):
+        if any(h in lowered for h in VISION_HINTS) or name.rsplit(".", 1)[-1] not in LORA_TARGETS:
             continue
         if isinstance(module, torch.nn.Linear) or type(module).__name__ == "Linear4bit":
             names.append(name)
@@ -389,13 +413,17 @@ def main(argv: list[str] | None = None) -> None:
         n_val = max(1, int(len(examples) * args.val_fraction)) if len(examples) > 20 else 0
         val, train = examples[:n_val], examples[n_val:]
     print(f"{len(train)} train / {len(val)} validation samples ({args.target_format} targets)")
-    print("--- first example ---\n" + train[0]["prompt"] + train[0]["completion"] + "\n---")
 
     from transformers import AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
+    style = token_style(cfg.base_model)
+    end_marker = render_examples(train, tokenizer, args.target_format, style)
+    render_examples(val, tokenizer, args.target_format, style)
+    print(f"chat format: the base model's template, turn end {end_marker!r}, escaping {style}")
+    print("--- first example ---\n" + train[0]["prompt"] + train[0]["completion"] + "\n---")
     train_tok, rep_train = tokenize(train, tokenizer, cfg.max_seq_length)
     val_tok, rep_val = tokenize(val, tokenizer, cfg.max_seq_length)
     lengths = sorted(len(x["input_ids"]) for x in train_tok)
@@ -426,6 +454,10 @@ def main(argv: list[str] | None = None) -> None:
 
     model = load_model(cfg.base_model, settings["dtype"], device, settings["quantize"])
     model.config.use_cache = False
+    forward_params = inspect.signature(model.forward).parameters
+    zero_inputs = tuple(k for k in ZERO_INPUTS if k in forward_params)
+    if zero_inputs:
+        print(f"text-only inputs for a multimodal model: {zero_inputs} set to zeros")
     if settings["quantize"]:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     else:
@@ -488,7 +520,7 @@ def main(argv: list[str] | None = None) -> None:
         args=training_args,
         train_dataset=train_tok,
         eval_dataset=val_tok or None,
-        data_collator=PadCollator(tokenizer.pad_token_id),
+        data_collator=PadCollator(tokenizer.pad_token_id, zero_inputs),
         callbacks=callbacks,
     )
     resume_from = latest_complete_checkpoint(out_dir) if args.resume else None
@@ -519,6 +551,7 @@ def main(argv: list[str] | None = None) -> None:
         "n_val": len(val_tok),
         "dropped": {"train": rep_train, "val": rep_val},
         "lora_target_modules": len(targets),
+        "chat_format": {"turn_end": end_marker, "token_style": style},
         "device": device,
         "quantization": "4-bit NF4" if settings["quantize"] else "none",
         "precision": settings["precision"],

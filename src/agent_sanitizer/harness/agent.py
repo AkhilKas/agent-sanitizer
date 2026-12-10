@@ -155,19 +155,25 @@ class UsageRecordingClient:
         telemetry: TelemetrySink,
         temperature: float = 0.0,
         system_role: str = "system",
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         self._client, self._telemetry = client, telemetry
         self.temperature, self.system_role = temperature, system_role
+        self.extra_body = extra_body
         self.chat = SimpleNamespace(completions=self)
 
     def create(self, **kwargs: Any) -> Any:
         kwargs = normalize_agent_request(kwargs, self.temperature, self.system_role)
+        if self.extra_body:
+            kwargs["extra_body"] = {**self.extra_body, **(kwargs.get("extra_body") or {})}
         resp, t0, retries = self._create_patiently(kwargs)
         usage = getattr(resp, "usage", None)
         self._telemetry.write(
             {
                 "kind": "agent_llm",
                 "model": kwargs.get("model"),
+                # The host that answered, when a router reports it (OpenRouter: "provider").
+                "provider": getattr(resp, "provider", None),
                 "temperature": kwargs.get("temperature"),
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "input_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
@@ -382,8 +388,23 @@ def load_agent_llm(
 
     client = openai.OpenAI(base_url=base_url, api_key=api_key, max_retries=5)
     return OpenAILLM(
-        UsageRecordingClient(client, telemetry, temperature), model, temperature=temperature
+        UsageRecordingClient(client, telemetry, temperature, extra_body=agent_extra_body()),
+        model,
+        temperature=temperature,
     )
+
+
+def agent_extra_body() -> dict[str, Any] | None:
+    """Extra request fields for the agent's API from AGENT_EXTRA_BODY (a JSON object), e.g.
+    OpenRouter's provider routing, which pins every request to one host at one precision:
+    ``{"provider": {"order": ["deepinfra/bf16"], "allow_fallbacks": false}}``. Unset: none."""
+    raw = os.getenv("AGENT_EXTRA_BODY", "").strip()
+    if not raw:
+        return None
+    value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise SystemExit("AGENT_EXTRA_BODY must be a JSON object")
+    return value
 
 
 class OfflineAgent(BasePipelineElement):

@@ -265,9 +265,12 @@ def test_make_defense_builds_offline_and_model_backed_layers(monkeypatch):
     assert type(make_defense("4", None)).__name__ == "Condition4StructuralSanitizer"
     made = []
 
+    styles = []
+
     class StubSanitizer:
-        def __init__(self, url, model):
+        def __init__(self, url, model, token_style="chatml"):
             made.append(model)
+            styles.append(token_style)
 
         def text_record(self, tool_name, raw):
             return "t"
@@ -295,6 +298,10 @@ def test_make_defense_builds_offline_and_model_backed_layers(monkeypatch):
         server["c4t_model"],
     ]
     assert make_defense("4-T", server).process_tool_output("get_webpage", "x")[0] == "t"
+    assert set(styles) == {"chatml"}  # Qwen: the escaping its adapters were trained with
+    styles.clear()
+    make_defense("4", {**server, "base_model": "google/gemma-4-E4B-it"})
+    assert styles == ["gemma4"]
 
 
 def test_capability_episodes_shared_by_two_attacks_count_once():
