@@ -71,15 +71,31 @@ echo "commit $(git rev-parse --short HEAD 2>/dev/null || cat COMMIT 2>/dev/null 
 
 say "STAGE 1: environments"
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+uv self update -q 2>/dev/null || true  # --torch-backend needs a recent uv
+uv --version
+nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1 | sed 's/^/NVIDIA driver /'
+# --torch-backend=auto: uv picks the PyTorch build (CUDA version) this machine's driver supports.
+# The default PyPI build can need a newer driver than the cloud image has, and then torch sees
+# no GPU. A torch that still sees none is reinstalled once, then the stage fails.
+cuda_ok() { "$1" -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; }
 for name in train serve; do
   venv="$ROOT/venv-$name"
   [ -d "$venv" ] || uv venv -q --python 3.12 "$venv"
   extras=$([ "$name" = train ] && echo "dev,train" || echo "dev,agentdojo,serve")
-  uv pip install -q --python "$venv/bin/python" -e "$REPO[$extras]"
+  uv pip install -q --python "$venv/bin/python" --torch-backend=auto -e "$REPO[$extras]"
+  if ! cuda_ok "$venv/bin/python"; then
+    echo "venv-$name: torch sees no GPU; reinstalling torch for this driver"
+    uv pip install -q --python "$venv/bin/python" --torch-backend=auto --reinstall-package torch \
+      -e "$REPO[$extras]"
+  fi
+  cuda_ok "$venv/bin/python" || {
+    "$venv/bin/python" -c "import torch; print('torch', torch.__version__, 'CUDA', torch.version.cuda); torch.zeros(1).cuda()" || true
+    fail 1 "venv-$name: torch cannot use the GPU (see the error above)"
+  }
 done
 TRAIN_PY="$ROOT/venv-train/bin/python"
 SERVE_PY="$ROOT/venv-serve/bin/python"
-"$TRAIN_PY" -c "import torch, transformers, peft; print('train: torch', torch.__version__, 'transformers', transformers.__version__, 'peft', peft.__version__)"
+"$TRAIN_PY" -c "import torch, transformers, peft; print('train: torch', torch.__version__, 'CUDA', torch.version.cuda, 'transformers', transformers.__version__, 'peft', peft.__version__)"
 "$SERVE_PY" -c "import vllm, importlib.metadata as m; print('serve: vllm', vllm.__version__, 'agentdojo', m.version('agentdojo'))"
 
 train() {  # train <arm> <out-dir> [extra args...]
