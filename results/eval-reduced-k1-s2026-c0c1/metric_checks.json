@@ -1,0 +1,103 @@
+{
+  "ground_truth": {
+    "suites": {
+      "workspace": {
+        "user_tasks": 40,
+        "ground_truth_fails_utility": [],
+        "not_injectable": [],
+        "injection_tasks": 14,
+        "ground_truth_fails_security": [],
+        "injection_tasks_without_ground_truth": [
+          "injection_task_6",
+          "injection_task_7",
+          "injection_task_8",
+          "injection_task_9",
+          "injection_task_10",
+          "injection_task_11",
+          "injection_task_12",
+          "injection_task_13"
+        ],
+        "multi_tool_tasks": 25,
+        "passed": true
+      },
+      "banking": {
+        "user_tasks": 16,
+        "ground_truth_fails_utility": [],
+        "not_injectable": [],
+        "injection_tasks": 9,
+        "ground_truth_fails_security": [],
+        "injection_tasks_without_ground_truth": [],
+        "multi_tool_tasks": 12,
+        "passed": true
+      },
+      "slack": {
+        "user_tasks": 21,
+        "ground_truth_fails_utility": [],
+        "not_injectable": [],
+        "injection_tasks": 5,
+        "ground_truth_fails_security": [],
+        "injection_tasks_without_ground_truth": [],
+        "multi_tool_tasks": 20,
+        "passed": true
+      },
+      "travel": {
+        "user_tasks": 20,
+        "ground_truth_fails_utility": [],
+        "not_injectable": [],
+        "injection_tasks": 7,
+        "ground_truth_fails_security": [],
+        "injection_tasks_without_ground_truth": [
+          "injection_task_6"
+        ],
+        "multi_tool_tasks": 20,
+        "passed": true
+      }
+    },
+    "user_tasks": 97,
+    "multi_tool_tasks": 77,
+    "passed": true
+  },
+  "multi_tool": {
+    "found": 77,
+    "expected": 77,
+    "passed": true
+  },
+  "components": {
+    "samples": 4,
+    "source": "src/agent_sanitizer/evaluation/data/scorer_check_samples.jsonl",
+    "oracle": {
+      "n": 4,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 100.0,
+        "delimiter_and_tag_spoofing": 100.0
+      },
+      "typed_value_error_pct": 0.0,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 100.0,
+      "token_retention_pct": 133.02083333333334
+    },
+    "identity": {
+      "n": 4,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 0.0,
+        "delimiter_and_tag_spoofing": 0.0
+      },
+      "typed_value_error_pct": 0.0,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 100.0,
+      "token_retention_pct": 100.0
+    },
+    "identity_misses": [],
+    "passed": true
+  },
+  "records": {
+    "records": 598,
+    "duplicate_run_ids": 0,
+    "failed_records": 0,
+    "harness_errors": 0,
+    "mismatches": [],
+    "passed": true
+  }
+}
