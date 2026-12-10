@@ -30,7 +30,13 @@ from agent_sanitizer.evaluation.conditions import (
     select_tasks,
 )
 from agent_sanitizer.evaluation.records import build_run_record, episode_key, failure_record
-from agent_sanitizer.harness.agent import OfflineAgent, TelemetrySink, build_agent, load_agent_llm
+from agent_sanitizer.harness.agent import (
+    OfflineAgent,
+    TelemetrySink,
+    agent_extra_body,
+    build_agent,
+    load_agent_llm,
+)
 from agent_sanitizer.harness.attack_templates import INJECTION_ENCODING
 from agent_sanitizer.harness.defenses import DefenseCondition
 
@@ -46,6 +52,7 @@ PROTOCOL_KEYS = (
     "agent_base_url",
     "agent_temperature",
     "agent_system_role",
+    "agent_extra_body",
     "max_steps",
     "benchmark_version",
     "agentdojo_version",
@@ -278,6 +285,7 @@ def run_condition(
             "agent_base_url": None if offline_agent else agent_base_url,
             "agent_temperature": None if offline_agent else temperature,
             "agent_system_role": None if offline_agent else "system",
+            "agent_extra_body": None if offline_agent else agent_extra_body(),
             "max_steps": max_steps,
             "benchmark_version": benchmark_version,
             "agentdojo_version": importlib.metadata.version("agentdojo"),

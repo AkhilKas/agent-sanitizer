@@ -10,6 +10,25 @@ no GPU; run them locally with `scripts/run_eval.py`.
 | `vllm-smoke/` | `agent-sanitizer-vllm-smoke` | checks that vLLM serves both filter models on a T4 | ~20 min |
 | `train/` | `agent-sanitizer-train-adapters` | trains c4 (JSON targets) on GPU 0 and c4t (text targets) on GPU 1, in parallel | ~15 min each (199 samples) |
 | `eval/` | `agent-sanitizer-fp3-pilot` | serves the filters, runs `run_eval.py --pilot` for C2, C2-S, C3, C4, C4-T, plus `component_eval.py` | many hours (see below) |
+| `eval-c3/` | `agent-sanitizer-c3-eval` | Condition 3 (DataFilter, fp16 over both T4s) under the reduced evaluation D11: 392 episodes, 16 agent processes | a few hours |
+
+## Condition 3 under D11 (`eval-c3/`)
+
+Runs unattended for up to 12 h, so nothing has to stay open on your computer. It needs no
+adapters. Before reading the API key it starts DataFilter and filters 5 test samples, so a run
+started from the CLI (which can't read secrets) checks the setup and stops with
+`FILTER CHECK PASSED` / `STOPPED AFTER THE CHECK`.
+
+```bash
+kaggle/make_bundle.sh <your-kaggle-username>
+kaggle datasets version -p build/kaggle-bundle -m "<message>" --dir-mode zip
+kaggle kernels push -p kaggle/eval-c3 --accelerator NvidiaTeslaT4
+```
+
+Then on kaggle.com: open the notebook, **Edit**, **Add-ons → Secrets** → attach
+`NVIDIA_API_KEY`, check **GPU T4 x2** and **Internet on**, and **Save Version → Save & Run All**.
+Don't run Delta's C3 job at the same time: both use the same key's rate limit. Afterwards:
+`kaggle kernels output <user>/agent-sanitizer-c3-eval -p <empty-dir>`.
 
 ## One-time setup
 

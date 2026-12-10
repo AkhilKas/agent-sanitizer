@@ -4,6 +4,7 @@ processes. Servers and processes are replaced by recorders, so no GPU or vLLM is
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,8 @@ def job(monkeypatch, tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     seen = {"served": [], "batches": [], "stopped": []}
+    # main() writes server settings into os.environ; give each test its own copy
+    monkeypatch.setattr(os, "environ", os.environ.copy())
 
     def serve(args, port, log, **kw):
         seen["served"].append((args.split()[0], port, args))
@@ -33,7 +36,17 @@ def job(monkeypatch, tmp_path):
     monkeypatch.setattr(mod, "run_parallel", run_parallel)
     monkeypatch.setattr(mod, "sh", lambda *a, **k: None)
     monkeypatch.setattr(mod, "stop", lambda *procs, **k: seen["stopped"].extend(procs))
-    for name in ("ADAPTERS", "SMOKE", "COMPONENTS", "SPLIT_SUITES", "CONDITIONS", "ATTACKS"):
+    for name in (
+        "ADAPTERS",
+        "SMOKE",
+        "COMPONENTS",
+        "SPLIT_SUITES",
+        "CONDITIONS",
+        "ATTACKS",
+        "SANITIZER_BASE_MODEL",
+        "C4_NAME",
+        "C4T_NAME",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OUT", str(tmp_path / "out"))
     monkeypatch.setenv("AGENT_MODEL", "agent")
@@ -76,3 +89,23 @@ def test_filter_conditions_need_adapters_and_serve_both(job):
     assert [n for n, _, _ in components] == ["components_C3", "components_C4"]
     assert len(agents) == 2 * 4  # one process per condition x attack, suites not split
     assert all("--suites" not in cmd for _, cmd, _ in agents)
+
+
+def test_another_sanitizer_base_model_is_served_with_its_adapters(job):
+    mod, seen, env, tmp_path = job
+    for arm in ("c4", "c4t"):
+        (tmp_path / "g" / arm / "adapter").mkdir(parents=True)
+        (tmp_path / "g" / arm / "adapter" / "adapter_config.json").write_text("{}")
+    env.setenv("ADAPTERS", str(tmp_path / "g"))
+    env.setenv("CONDITIONS", "2 2-S 4 4-T")
+    env.setenv("COMPONENTS", "0")
+    env.setenv("SANITIZER_BASE_MODEL", "google/gemma-4-E4B-it")
+    env.setenv("C4_NAME", "gemma-c4")
+    env.setenv("C4T_NAME", "gemma-c4t")
+    mod.main()
+    ((model, port, args),) = seen["served"]  # no DataFilter: Condition 3 is not run
+    assert (model, port) == ("google/gemma-4-E4B-it", 8000)
+    assert f"gemma-c4={tmp_path}/g/c4/adapter" in args and "--limit-mm-per-prompt" in args
+    assert "--gpu-memory-utilization 0.85" in args
+    assert mod.os.environ["SANITIZER_BASE_MODEL"] == "google/gemma-4-E4B-it"
+    assert mod.os.environ["SANITIZER_C4_MODEL"] == "gemma-c4"

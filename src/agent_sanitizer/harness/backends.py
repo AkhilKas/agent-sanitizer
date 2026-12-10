@@ -72,8 +72,9 @@ class SanitizerClient:
         max_tokens: int = 2048,
         timeout: float = 120.0,
         client: Any = None,
+        token_style: str = "chatml",
     ) -> None:
-        self.model, self.max_tokens = model, max_tokens
+        self.model, self.max_tokens, self.token_style = model, max_tokens, token_style
         self.client = client or _openai_client(base_url, api_key, timeout)
 
     def _chat(self, messages: list[dict], response_format: dict | None) -> tuple[str, int, int]:
@@ -87,7 +88,7 @@ class SanitizerClient:
             kwargs["response_format"] = response_format
         resp = self.client.chat.completions.create(**kwargs)
         text = resp.choices[0].message.content or ""
-        return (unescape_special_tokens(text), *_usage(resp))
+        return (unescape_special_tokens(text, self.token_style), *_usage(resp))
 
     def json_record(self, tool_name: str, raw: str) -> BackendOutput:
         """Conditions 4 and 2-S: constrained JSON for the tool's schema."""
@@ -100,7 +101,9 @@ class SanitizerClient:
                 "strict": True,
             },
         }
-        text, n_in, n_out = self._chat(build_sft_messages(tool_name, raw, "json"), response_format)
+        text, n_in, n_out = self._chat(
+            build_sft_messages(tool_name, raw, "json", self.token_style), response_format
+        )
         try:
             value = json.loads(text)
         except json.JSONDecodeError as exc:  # e.g. a string that ran to max_tokens
@@ -109,7 +112,9 @@ class SanitizerClient:
 
     def text_record(self, tool_name: str, raw: str) -> BackendOutput:
         """Conditions 4-T and 2: cleaned record in its original format."""
-        text, n_in, n_out = self._chat(build_sft_messages(tool_name, raw, "text"), None)
+        text, n_in, n_out = self._chat(
+            build_sft_messages(tool_name, raw, "text", self.token_style), None
+        )
         return BackendOutput(text.strip(), n_in, n_out)
 
 

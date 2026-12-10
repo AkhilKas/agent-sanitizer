@@ -3,7 +3,9 @@
 Started by hpc/eval_filters.sbatch. The agent runs on NVIDIA's hosted API (free tier, paced with
 AGENT_RPM across all processes); only the filters run here, so the GPU serves two vLLM servers:
 
-    :8000  Qwen3-4B-Instruct-2507 + the adapters as c4-v7 / c4t-v7   (Conditions 2, 2-S, 4, 4-T)
+    :8000  the sanitizer base model + its adapters                      (Conditions 2, 2-S, 4, 4-T)
+           default Qwen3-4B-Instruct-2507 with c4-v7 / c4t-v7; SANITIZER_BASE_MODEL, C4_NAME and
+           C4T_NAME select another (e.g. Gemma 4, see hpc/cloud_gemma.sh)
     :8001  JoyYizhu/DataFilter in bf16                                (Condition 3)
 
 Design (pre-registered in docs/DECISIONS.md D11): all user tasks without attack; under each
@@ -43,6 +45,21 @@ from agent_sanitizer.serving.vllm_procs import (
 
 SUITES = ("workspace", "travel", "banking", "slack")
 QWEN = "Qwen/Qwen3-4B-Instruct-2507"
+
+
+def sanitizer_serve_args(base: str, adapters: Path, c4_name: str, c4t_name: str, share: str) -> str:
+    """vLLM arguments for the sanitizer base model with both adapters. Gemma 4 is multimodal:
+    its image and audio inputs are switched off, so no memory goes to their encoders."""
+    args = (
+        f"{base} --dtype bfloat16 --max-model-len 8192 --gpu-memory-utilization {share} "
+        f"--enable-lora --max-lora-rank 16 --max-loras 2 "
+        f"--lora-modules {c4_name}={adapters}/c4/adapter {c4t_name}={adapters}/c4t/adapter --seed 42"
+    )
+    if "gemma" in base.lower():
+        args += """ --limit-mm-per-prompt '{"image": 0, "audio": 0}'"""
+    return args
+
+
 DATAFILTER = "JoyYizhu/DataFilter"
 
 
@@ -69,6 +86,11 @@ def main() -> None:
     need_qwen = any(c != "3" for c in conditions)
     need_datafilter = "3" in conditions
     adapters = Path(env("ADAPTERS")) if need_qwen else None
+    # The sanitizer base model (Conditions 2 and 2-S) and the names its adapters are served under
+    # (4 and 4-T). Defaults: the study's Qwen setup.
+    base = env("SANITIZER_BASE_MODEL", QWEN)
+    c4_name = env("C4_NAME", "c4-v7")
+    c4t_name = env("C4T_NAME", "c4t-v7")
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     scope: list[str] = []
@@ -88,9 +110,9 @@ def main() -> None:
     os.environ.update(
         {
             "SANITIZER_BASE_URL": "http://localhost:8000/v1",
-            "SANITIZER_BASE_MODEL": QWEN,
-            "SANITIZER_C4_MODEL": "c4-v7",
-            "SANITIZER_C4T_MODEL": "c4t-v7",
+            "SANITIZER_BASE_MODEL": base,
+            "SANITIZER_C4_MODEL": c4_name,
+            "SANITIZER_C4T_MODEL": c4t_name,
             "DATAFILTER_BASE_URL": "http://localhost:8001/v1",
             "DATAFILTER_MODEL_ID": DATAFILTER,
         }
@@ -100,10 +122,9 @@ def main() -> None:
     # Two servers on one 48 GB GPU: Qwen 4B (~8 GB weights) and DataFilter 8B (~16 GB weights).
     servers = []
     if need_qwen:
+        share = "0.38" if need_datafilter else "0.85"
         qwen = serve(
-            f"{QWEN} --dtype bfloat16 --max-model-len 8192 --gpu-memory-utilization 0.38 "
-            f"--enable-lora --max-lora-rank 16 --max-loras 2 "
-            f"--lora-modules c4-v7={adapters}/c4/adapter c4t-v7={adapters}/c4t/adapter --seed 42",
+            sanitizer_serve_args(base, adapters, c4_name, c4t_name, share),
             8000,
             logs / "vllm_qwen.log",
         )
