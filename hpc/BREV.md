@@ -18,14 +18,27 @@ about $15). The agent costs about $5 for the whole study.
 
 ## 2. On your computer: start the machine
 
-In the Brev console (https://brev.nvidia.com/environment/new): **1 × L40S**, an Ubuntu image
-with CUDA (VM mode), at least **150 GB** of disk. Then install the Brev CLI and connect:
+In the Brev console (https://brev.nvidia.com/environment/new): **1 × L40S**, stoppable (`S` in
+`brev search --gpu-name L40S`), an Ubuntu image with CUDA (VM mode), at least **128 GB** of disk.
+Then install the Brev CLI and connect:
 
 ```bash
 brew install brevdev/homebrew-brev/brev
 brev login
 brev ls
 brev refresh
+```
+
+Before anything else, check the NVIDIA driver: vLLM needs **CUDA Version 13.x** (driver 580+)
+in the top right of `nvidia-smi`. A machine with 12.x can't run it; delete it and pick another
+provider.
+
+```bash
+brev shell <instance>
+```
+
+```bash
+nvidia-smi | head -4
 ```
 
 ## 3. On your computer: copy the code

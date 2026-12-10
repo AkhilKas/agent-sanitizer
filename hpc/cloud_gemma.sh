@@ -45,6 +45,11 @@ say "STAGE 0: checks"
 nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv
 cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1)
 [ "${cap%%.*}" -ge 8 ] || fail 0 "compute capability $cap: no bf16 (needs an Ampere or newer GPU)"
+# vLLM 0.35 is built for CUDA 13 only, which needs NVIDIA driver 580+ ("CUDA Version: 13.x" in
+# nvidia-smi). An older driver can't run it, whatever torch is installed: pick another machine.
+driver_cuda=$(nvidia-smi | grep -oE 'CUDA Version: [0-9.]+' | grep -oE '[0-9.]+$' || echo 0)
+echo "driver $(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1), CUDA $driver_cuda"
+[ "${driver_cuda%%.*}" -ge 13 ] || fail 0 "the NVIDIA driver supports CUDA $driver_cuda; vLLM needs 13+ (driver 580+). Use an instance with a newer driver."
 [ -f .env ] || fail 0 "no .env (see hpc/BREV.md)"
 set -a; source .env; set +a
 PROVIDER="${AGENT_PROVIDER:-openrouter}"
