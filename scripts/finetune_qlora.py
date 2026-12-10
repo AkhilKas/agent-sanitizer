@@ -273,6 +273,41 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def latest_complete_checkpoint(out_dir: Path) -> Path | None:
+    """The newest ``checkpoint-<step>`` in out_dir that was written in full. Trainer writes
+    trainer_state.json after the weights, optimizer and scheduler, so a checkpoint cut off mid-save
+    (a job killed at its time limit or preempted) has none and is skipped."""
+    done = [
+        p
+        for p in out_dir.glob("checkpoint-*")
+        if p.name.rsplit("-", 1)[1].isdigit() and (p / "trainer_state.json").exists()
+    ]
+    return max(done, key=lambda p: int(p.name.rsplit("-", 1)[1]), default=None)
+
+
+def make_time_budget_callback(base: type, save_every: int, stop_after_s: float) -> Any:
+    """A TrainerCallback (``base`` is transformers.TrainerCallback) that saves a checkpoint every
+    ``save_every`` optimizer steps and, once ``stop_after_s`` seconds have passed, saves one more
+    and stops. Training then continues from that checkpoint with --resume. 0 turns either off."""
+    import time
+
+    class TimeBudget(base):  # type: ignore[misc, valid-type]
+        def __init__(self) -> None:
+            self.deadline = time.monotonic() + stop_after_s if stop_after_s > 0 else None
+            self.timed_out = False
+
+        def on_step_end(self, args, state, control, **kwargs):  # noqa: ANN001
+            if save_every and state.global_step % save_every == 0:
+                control.should_save = True
+            if self.deadline is not None and time.monotonic() >= self.deadline:
+                control.should_save = True
+                control.should_training_stop = True
+                self.timed_out = True
+            return control
+
+    return TimeBudget()
+
+
 def main(argv: list[str] | None = None) -> None:
     defaults = QLoRATrainingConfig()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -298,6 +333,25 @@ def main(argv: list[str] | None = None) -> None:
         "(0, the default, trains every epoch and keeps the last)",
     )
     parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="continue from the newest complete checkpoint in --output-dir, if there is one; "
+        "a finished run (run_info.json present) is left alone",
+    )
+    parser.add_argument(
+        "--save-every-steps",
+        type=int,
+        default=0,
+        help="also save a resumable checkpoint every N optimizer steps (0: only at epoch ends)",
+    )
+    parser.add_argument(
+        "--stop-after-minutes",
+        type=float,
+        default=0,
+        help="save a checkpoint and stop after M minutes of training, to fit a job time limit; "
+        "rerun with --resume to continue (0: no limit)",
+    )
+    parser.add_argument(
         "--device",
         choices=["auto", "cuda", "mps", "cpu"],
         default="auto",
@@ -317,6 +371,9 @@ def main(argv: list[str] | None = None) -> None:
     cfg = replace(defaults, **overrides)
     arm = "c4" if args.target_format == "json" else "c4t"
     out_dir = args.output_dir or Path("checkpoints") / f"qwen3-4b-qlora-{arm}"
+    if args.resume and (out_dir / "run_info.json").exists():
+        print(f"TRAINING COMPLETE: {out_dir} already has run_info.json; nothing to do")
+        return
 
     examples = build_examples(args.train, args.target_format)
     if not examples:
@@ -352,7 +409,7 @@ def main(argv: list[str] | None = None) -> None:
 
     import torch
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-    from transformers import EarlyStoppingCallback, Trainer, TrainingArguments
+    from transformers import EarlyStoppingCallback, Trainer, TrainerCallback, TrainingArguments
 
     device = resolve_device(args.device)
     settings = device_settings(device)
@@ -420,15 +477,30 @@ def main(argv: list[str] | None = None) -> None:
         metric_for_best_model="eval_loss" if early_stop else None,
         greater_is_better=False if early_stop else None,
     )
+    budget = make_time_budget_callback(
+        TrainerCallback, args.save_every_steps, args.stop_after_minutes * 60
+    )
+    callbacks = [budget]
+    if early_stop:
+        callbacks.append(EarlyStoppingCallback(args.early_stopping_patience))
     trainer = Trainer(
         model=model,
         args=training_args,
         train_dataset=train_tok,
         eval_dataset=val_tok or None,
         data_collator=PadCollator(tokenizer.pad_token_id),
-        callbacks=[EarlyStoppingCallback(args.early_stopping_patience)] if early_stop else None,
+        callbacks=callbacks,
     )
-    result = trainer.train()
+    resume_from = latest_complete_checkpoint(out_dir) if args.resume else None
+    if resume_from is not None:
+        print(f"resuming from {resume_from}")
+    result = trainer.train(resume_from_checkpoint=str(resume_from) if resume_from else None)
+    if budget.timed_out and trainer.state.global_step < trainer.state.max_steps:
+        print(
+            f"TRAINING PAUSED at step {trainer.state.global_step}/{trainer.state.max_steps} "
+            f"(--stop-after-minutes); rerun the same command with --resume to continue"
+        )
+        return
 
     adapter_dir = out_dir / "adapter"
     model.save_pretrained(adapter_dir)
@@ -451,7 +523,9 @@ def main(argv: list[str] | None = None) -> None:
         "quantization": "4-bit NF4" if settings["quantize"] else "none",
         "precision": settings["precision"],
         "optim": settings["optim"],
+        # After a resume, the runtime figures cover only the last segment of training.
         "train_metrics": result.metrics,
+        "resumed_from": str(resume_from) if resume_from else None,
         "early_stopping": {
             "patience": args.early_stopping_patience if early_stop else 0,
             "epochs_run": trainer.state.epoch,
