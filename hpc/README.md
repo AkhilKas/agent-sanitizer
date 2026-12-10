@@ -16,13 +16,15 @@ GPU-hour. Other partitions use a charge factor:
 | `gpuA40x4` | A40, 48 GB | 0.5 | training, the model sweep, the smoke test (default here) |
 | `gpuA100x4` | A100, 40 GB | 1.0 | only if A40s queue for long |
 | `gpuH200x8` | H200, 141 GB | 3.0 | avoid |
-| `*-interactive` | | higher | avoid, except for short tests |
+| `gpuA40x4-interactive` | A40, 48 GB | 1.0 | jobs up to 1 hour, one per user; starts far sooner than the full regular queue (smoke test, training in pieces) |
+| `gpuA40x4-preempt` | A40, 48 GB | 0.25 | resumable jobs only: another job can stop yours after 10 minutes |
 
 Rough costs, estimated from the Kaggle runs and not yet measured on Delta:
 
 | Job | GPUs | Estimate |
 |---|---|---|
-| `smoke.sbatch` | 1 A40, ~45 min (first run includes model downloads) | ~0.4 SU |
+| `smoke.sbatch` | 1 A40; measured 32 min in the interactive queue (models downloaded beforehand) | 0.53 SU |
+| `train_one.sbatch`, c4 then c4t, in 1-hour interactive pieces | 1 A40 | ~4–5 SU |
 | `train_adapters.sbatch`, Qwen3-4B on v7 (3,265 examples) | 2 A40 | ~2–4 SU |
 | the same for each extra base model in the sweep | 2 A40 | ~2–4 SU each |
 | the full FP2 study (~58,000 episodes) with a locally served agent | | over 100 SU: not feasible here |
@@ -81,20 +83,35 @@ adapters served next to DataFilter on one GPU with the eval job's memory setting
 component eval, one attacked episode per filter condition through the NVIDIA agent, scoring and
 the record checks. It also downloads both models into the cache, so the later jobs don't.
 
+Download the models on the login node first (free), so the GPU job doesn't spend its hour on it,
+then submit to the interactive queue:
+
 ```bash
-sbatch hpc/smoke.sbatch
+source hpc/env.sh serve
+python -c "from huggingface_hub import snapshot_download as d; d('Qwen/Qwen3-4B-Instruct-2507'); d('JoyYizhu/DataFilter')"
+sbatch --partition=gpuA40x4-interactive hpc/smoke.sbatch
 tail -f /projects/bjff/$USER/runs/logs/smoke-<jobid>.out
 ```
 
 Look for `SMOKE 1 PASS`, `SMOKE 2 PASS`, `SMOKE 3 PASS` and then `ALL SMOKE STAGES PASSED`. A
 failure prints `SMOKE <n> FAIL: <reason>` and the end of the logs that matter.
 
-**5. Train the adapters on data v7** (2 A40s, early stopping on, ~2–4 SU).
+**5. Train the adapters on data v7** (early stopping on). The regular queue can wait for days,
+so train in the **interactive queue**, one adapter at a time, in 1-hour pieces. Each piece trains
+for 45 minutes, saves a checkpoint and stops; the next continues from it. From the smoke run's
+speed, c4 needs about 2–3 pieces and c4t about 2 (~1 SU each at the interactive rate).
 
 ```bash
-sbatch hpc/train_adapters.sbatch
-tail -f /projects/bjff/$USER/runs/logs/train-<jobid>.out
+ARM=c4 sbatch hpc/train_one.sbatch
+squeue -u $USER                                    # one interactive job at a time: wait until it's gone
+tail -5 /projects/bjff/$USER/runs/logs/train1-<jobid>.out
 ```
+
+The log ends with `NOT DONE YET` (submit the same command again) or `TRAINING COMPLETE`. Then
+do the same with `ARM=c4t`. With 2 free A40s, `sbatch hpc/train_adapters.sbatch` trains both at
+once in the regular queue, writing to the same folders; either job can finish what the other
+started. For the cheaper preemptible queue (0.25 per GPU-hour), add
+`--partition=gpuA40x4-preempt`: a preempted piece loses at most 50 steps.
 
 The adapters land in `/projects/bjff/$USER/runs/Qwen3-4B-Instruct-2507-final-v7/{c4,c4t}`.
 
