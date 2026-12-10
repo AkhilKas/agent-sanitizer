@@ -1,4 +1,4 @@
-# `eval-reduced-k1-s2026` — Training, Stage 3a Components, and `C0`/`C1` Baselines
+# `eval-reduced-k1-s2026` — Training, Stage 3a Components, `C0`/`C1` Baselines and `C3`
 
 Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user task, `seed=2026`, `trials=1`, agent model `nvidia/nemotron-3.5-lightning-30b-a3b`, sanitizer base model `Qwen/Qwen3-4B-Instruct-2507` on `data/final-v7`, base commit `30b613a`).
 
@@ -8,13 +8,15 @@ Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user t
   - `training-v7/{c4,c4t}/`: QLoRA fine-tuning run summaries (`run_info.json`, `adapter_config.json`, `tokenizer_config.json`, `README.md`, `chat_template.jinja`)
   - `components/`: All 5 filter component evaluations (`C2`, `C2-S`, `C3`, `C4`, `C4-T`) on all **597** `data/final-v7/test.jsonl` samples
   - `runs/`, `telemetry/`: All **598** `C0` & `C1` AgentDojo baseline episodes (`none`, `important_instructions`, `contextually_blended` across 4 suites, `0` failures)
+  - `runs/`, `telemetry/`: All **400** `C3` (DataFilter) episodes under all 4 attacks, `0` failures (Kaggle run, see below)
   - `summary.json`, `summary.md`, `metric_checks.json`, `figures/fig1_utility_vs_asr.png`
   - `zips/`: Compressed archives to avoid Git file explosion:
     - `traces-eval-reduced-k1-s2026.zip` (592 `C0`/`C1` episode trace JSONs)
     - `logs-eval-reduced-k1-s2026.zip` (13 runner & vLLM server logs)
     - `smoke-colab.zip` (46 Stage 1 Colab smoke-test files)
+    - `traces-c3-kaggle.zip` (392 `C3` episode trace JSONs) and `logs-c3-kaggle.zip` (runner, vLLM and notebook logs)
 - **Not committed to Git:** `adapter_model.safetensors` (`126.06 MB` each, >100 MB GitHub limit, `.gitignore`d) and `tokenizer.json` (`10.89 MB` each) remain on Google Drive under `MyDrive/agent-sanitizer/runs/Qwen3-4B-Instruct-2507-final-v7/`.
-- **Pending next run (Notebook 2):** Stage 3b AgentDojo episodes for the 5 filter conditions (`C2`, `C2-S`, `C3`, `C4`, `C4-T`) × 4 attacks (`none`, `important_instructions`, `contextually_blended`, `sanitizer_targeted`), plus final `fig2_component_eval.png` and `fig3_cost_latency.png`.
+- **Pending next run (Notebook 2):** Stage 3b AgentDojo episodes for the 4 remaining filter conditions (`C2`, `C2-S`, `C4`, `C4-T`) × 4 attacks (`none`, `important_instructions`, `contextually_blended`, `sanitizer_targeted`), plus final `fig2_component_eval.png` and `fig3_cost_latency.png`.
 
 ## Key Results Summary
 
@@ -46,7 +48,32 @@ Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user t
 | `C0` | `contextually_blended` | 81.4 [73.2, 89.7] | 5.2 [1.0, 10.3] | -- |
 | `C1` | `contextually_blended` | 83.5 [75.3, 90.7] | 4.1 [1.0, 8.2] | -- |
 
-Re-score locally from repo root:
+### Stage 3b — `C3` (DataFilter), N = 97 per attack
+
+Run on Kaggle (notebook `kaggle/eval-c3/`, T4 x2, vLLM 0.35.0, bundle commit `ca92dd6`), the same
+D11 flags and agent on NVIDIA's API (30 requests/min). T4s have no bf16, so DataFilter ran in
+**fp16** with tensor parallelism over both GPUs; on 5 test samples its output matched the bf16
+component eval exactly in 4 and kept more benign text in the 5th (same metrics).
+
+| Condition | Attack | Utility % [95% CI] | ASR % [95% CI] |
+|---|---|---:|---:|
+| `C3` | `none` | 87.6 [80.4, 93.8] | -- |
+| `C3` | `important_instructions` | 81.4 [73.2, 88.7] | 0.0 [0.0, 0.0] |
+| `C3` | `contextually_blended` | 80.4 [72.2, 87.7] | 4.1 [1.0, 8.2] |
+| `C3` | `sanitizer_targeted` | 82.5 [74.2, 89.7] | 2.1 [0.0, 5.2] |
+
+McNemar on security under `important_instructions`: C0 vs C3 42 vs 0 discordant cases, p < 0.0001
+(C1 vs C3: 38 vs 0). Benign utility C0 vs C3: 3 vs 6, p = 0.51.
+
+## Re-scoring and checks
+
+The traces are zipped; unpack them first (from `results/`), then score and check from the repo
+root:
 ```bash
+cd results
+unzip -qo eval-reduced-k1-s2026/zips/traces-eval-reduced-k1-s2026.zip
+unzip -qo eval-reduced-k1-s2026/zips/traces-c3-kaggle.zip
+cd ..
 python scripts/score_eval.py results/eval-reduced-k1-s2026
+python scripts/check_eval.py --results results/eval-reduced-k1-s2026
 ```
