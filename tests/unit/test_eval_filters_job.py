@@ -19,7 +19,7 @@ def job(monkeypatch, tmp_path):
     spec = importlib.util.spec_from_file_location("eval_filters_job", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    seen = {"served": [], "batches": [], "stopped": []}
+    seen = {"served": [], "batches": [], "stopped": [], "fail": []}
     # main() writes server settings into os.environ; give each test its own copy
     monkeypatch.setattr(os, "environ", os.environ.copy())
 
@@ -27,9 +27,9 @@ def job(monkeypatch, tmp_path):
         seen["served"].append((args.split()[0], port, args))
         return f"proc-{port}"
 
-    def run_parallel(jobs, **kw):
+    def run_parallel(jobs, **kw):  # like the real one: the names of the jobs that failed
         seen["batches"].append(jobs)
-        return 0
+        return [name for name, _, _ in jobs if name in seen["fail"]]
 
     monkeypatch.setattr(mod, "serve", serve)
     monkeypatch.setattr(mod, "require_ready", lambda *a, **k: None)
@@ -109,3 +109,16 @@ def test_another_sanitizer_base_model_is_served_with_its_adapters(job):
     assert "--gpu-memory-utilization 0.85" in args
     assert mod.os.environ["SANITIZER_BASE_MODEL"] == "google/gemma-4-E4B-it"
     assert mod.os.environ["SANITIZER_C4_MODEL"] == "gemma-c4"
+
+
+def test_components_then_agents_and_failures_are_reported(job):
+    """Both batches run (components, then agents) and a failed job fails the whole run."""
+    mod, seen, env, _ = job
+    env.setenv("CONDITIONS", "3")
+    mod.main()  # components on: two batches, nothing failed
+    assert [len(b) for b in seen["batches"]] == [1, 4]
+    seen["batches"].clear()
+    seen["fail"][:] = ["components_C3", "C3_none"]
+    with pytest.raises(SystemExit) as exc:
+        mod.main()
+    assert exc.value.code == 1

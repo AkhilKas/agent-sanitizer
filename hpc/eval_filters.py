@@ -147,7 +147,7 @@ def main() -> None:
     suite_groups = [["--suites", s] for s in SUITES] if split_suites and not scope else [[]]
     try:
         # Component evaluation first: minutes, no agent, and it shows at once if a filter is broken.
-        failed = 0
+        failed: list[str] = []
         if components:
             failed += run_parallel(
                 [
