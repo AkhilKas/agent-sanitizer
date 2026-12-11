@@ -17,7 +17,7 @@ Create a dedicated OpenRouter key with a spending limit (OpenRouter → Keys →
 about $15), and **add at least $15 of credits** to the account (OpenRouter → Credits). A key's
 limit is only a cap: the account needs a balance. OpenRouter reserves credit for every request in
 flight before running it, so with many episodes at once a small balance fails requests with
-`402 ... would exceed your available credits`. The agent costs about $6–7 for the whole study.
+`402 ... would exceed your available credits`. The agent costs about $6–7 for the whole study (CoreWeave, bf16).
 
 ## 2. On your computer: start the machine
 
@@ -87,7 +87,7 @@ ROOT=~/workspace nohup bash hpc/cloud_gemma.sh >> ~/workspace/gemma.log 2>&1 &
 ```
 
 Watch the first stages (Ctrl-C stops watching, not the run). The smoke test should print
-`SMOKE PASSED` within about 30 minutes, with `agent hosts {'DeepInfra': ...}`:
+`SMOKE PASSED` within about 30 minutes, with `agent hosts {'CoreWeave': ...}`:
 
 ```bash
 tail -f ~/workspace/gemma.log

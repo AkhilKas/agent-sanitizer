@@ -96,10 +96,12 @@ def test_escaping_styles():
 def test_agent_extra_body(monkeypatch):
     monkeypatch.delenv("AGENT_EXTRA_BODY", raising=False)
     assert agent_extra_body() is None
-    pin = '{"provider": {"order": ["deepinfra/bf16"], "allow_fallbacks": false}}'
+    pin = (
+        '{"provider": {"only": ["coreweave"], "quantizations": ["bf16"], "allow_fallbacks": false}}'
+    )
     monkeypatch.setenv("AGENT_EXTRA_BODY", pin)
     assert agent_extra_body() == {
-        "provider": {"order": ["deepinfra/bf16"], "allow_fallbacks": False}
+        "provider": {"only": ["coreweave"], "quantizations": ["bf16"], "allow_fallbacks": False}
     }
     monkeypatch.setenv("AGENT_EXTRA_BODY", "[1, 2]")
     with pytest.raises(SystemExit, match="JSON object"):
@@ -113,13 +115,15 @@ def test_extra_body_is_sent_and_the_answering_host_logged():
         def create(self, **kwargs):
             sent.append(kwargs)
             usage = SimpleNamespace(prompt_tokens=3, completion_tokens=2)
-            return SimpleNamespace(usage=usage, provider="DeepInfra")
+            return SimpleNamespace(usage=usage, provider="CoreWeave")
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
     sink = SimpleNamespace(write=logged.append)
-    body = {"provider": {"order": ["deepinfra/bf16"], "allow_fallbacks": False}}
+    body = {
+        "provider": {"only": ["coreweave"], "quantizations": ["bf16"], "allow_fallbacks": False}
+    }
     UsageRecordingClient(client, sink, extra_body=body).create(model="m", messages=[])
     assert sent[0]["extra_body"] == body
-    assert logged[0]["provider"] == "DeepInfra" and logged[0]["input_tokens"] == 3
+    assert logged[0]["provider"] == "CoreWeave" and logged[0]["input_tokens"] == 3
     UsageRecordingClient(client, sink).create(model="m", messages=[])
     assert "extra_body" not in sent[1]
