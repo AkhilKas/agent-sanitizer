@@ -1,0 +1,63 @@
+{
+  "created_utc": "2026-12-11T03:02:42+00:00",
+  "condition": "4-T",
+  "target_format": "text",
+  "config": {
+    "base_model": "google/gemma-4-E4B-it",
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "learning_rate": 0.0002,
+    "num_train_epochs": 3,
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "max_seq_length": 2048,
+    "seed": 42
+  },
+  "git_commit": "unknown",
+  "train_file": "data/final-v7/train.jsonl",
+  "train_file_sha256": "a006252cd5431599f4c436bec79233e6eed8351a8bbede23c8fb9249fe16697e",
+  "val_file": "data/final-v7/val.jsonl",
+  "val_file_sha256": "c11644e20d1252a16373a97721bc7038cff507a4b0d6bfe79df06d6b792de6a8",
+  "n_train": 3264,
+  "n_val": 324,
+  "dropped": {
+    "train": {
+      "too_long": 1
+    },
+    "val": {
+      "too_long": 0
+    }
+  },
+  "lora_target_modules": 258,
+  "chat_format": {
+    "turn_end": "<turn|>",
+    "token_style": "gemma4"
+  },
+  "device": "cuda",
+  "quantization": "4-bit NF4",
+  "precision": "bf16",
+  "optim": "paged_adamw_8bit",
+  "train_metrics": {
+    "train_runtime": 4643.8875,
+    "train_samples_per_second": 2.109,
+    "train_steps_per_second": 0.132,
+    "total_flos": 1.7196782507364672e+17,
+    "train_loss": 0.004434546138261889,
+    "epoch": 3.0
+  },
+  "resumed_from": null,
+  "early_stopping": {
+    "patience": 1,
+    "epochs_run": 3.0,
+    "best_eval_loss": 0.004160597920417786,
+    "best_checkpoint": "<workspace>/runs/gemma-4-E4B-it-final-v7/c4t/checkpoint-408"
+  },
+  "eval_metrics": {
+    "eval_loss": 0.004160597920417786,
+    "eval_runtime": 38.9535,
+    "eval_samples_per_second": 8.318,
+    "eval_steps_per_second": 4.159,
+    "epoch": 3.0
+  }
+}
