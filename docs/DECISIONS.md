@@ -327,6 +327,26 @@ built on another model family. It does not replace D11.*
 so against Gemma it is a less targeted attack, though the same text. Gemma E4B stores about 8B
 parameters (per-layer embeddings), so it is not size-matched in memory or speed.
 
+### D13. The main C0/C1 baseline for D11 (FP4 plan item A4b)
+
+D11 has two runs of Conditions 0 and 1 on the same tasks: `results/eval-reduced-k1-s2026`
+(Harit) and `results/eval-reduced-k1-s2026-c0c1` (Akhilesh). They give different significance
+for C0 vs C1 under `important_instructions` (p = 0.34 and p = 0.022).
+
+**Decision.** The run in `results/eval-reduced-k1-s2026` is the main baseline. The paper reports
+the other run as a replication, with both p-values.
+
+**Why.**
+
+- It is the run the filter conditions are paired with. C2 to C4-T used the same agent through
+  the same NVIDIA API at the same request rate (30 per minute), and all primary McNemar tests
+  pair against these C0 records. The second run used 10 requests per minute on another machine.
+- It was the first run, and the paper analysis was written on it before the second run existed.
+  To choose a baseline after seeing which run gives which p-value would be a choice on the data.
+- Both runs together give an estimate of the run-to-run variation that D11 does not have (one
+  trial): 4 to 5 pp in utility under attack and 1 to 3 pp in ASR. All reported effects of
+  Condition 4 are much larger.
+
 ## Harness decisions (FP3)
 
 **H1. Where the defense sits.** It runs inside AgentDojo's tool loop, as a subclass of
