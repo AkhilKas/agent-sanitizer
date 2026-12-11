@@ -45,6 +45,11 @@ data = [
     "huggingface_hub>=0.23.0",
     "pyarrow>=15.0.0",
 ]
+# Paper figures (scripts/paper_artifacts.py). Only the figures need it, so tables and stats run
+# without it.
+paper = [
+    "matplotlib>=3.8",
+]
 # GPU node only: serves the sanitizer (base + LoRA adapters) and DataFilter for the harness.
 serve = [
     "vllm>=0.8.5; sys_platform == 'linux'",
