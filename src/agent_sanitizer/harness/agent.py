@@ -397,7 +397,7 @@ def load_agent_llm(
 def agent_extra_body() -> dict[str, Any] | None:
     """Extra request fields for the agent's API from AGENT_EXTRA_BODY (a JSON object), e.g.
     OpenRouter's provider routing, which pins every request to one host at one precision:
-    ``{"provider": {"order": ["deepinfra/bf16"], "allow_fallbacks": false}}``. Unset: none."""
+    ``{"provider": {"only": ["coreweave"], "quantizations": ["bf16"], "allow_fallbacks": false}}``. Unset: none."""
     raw = os.getenv("AGENT_EXTRA_BODY", "").strip()
     if not raw:
         return None

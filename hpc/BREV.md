@@ -14,7 +14,7 @@ resumes from its last checkpoint, at most 50 steps back; finished episodes are s
 ## 1. On your computer: the agent key
 
 Create a dedicated OpenRouter key with a spending limit (OpenRouter → Keys → Create, limit
-about $15). The agent costs about $5 for the whole study.
+about $15). The agent costs about $6–7 for the whole study (CoreWeave, bf16).
 
 ## 2. On your computer: start the machine
 
@@ -81,7 +81,7 @@ ROOT=~/workspace nohup bash hpc/cloud_gemma.sh >> ~/workspace/gemma.log 2>&1 &
 ```
 
 Watch the first stages (Ctrl-C stops watching, not the run). The smoke test should print
-`SMOKE PASSED` within about 30 minutes, with `agent hosts {'DeepInfra': ...}`:
+`SMOKE PASSED` within about 30 minutes, with `agent hosts {'CoreWeave': ...}`:
 
 ```bash
 tail -f ~/workspace/gemma.log
