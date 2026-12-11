@@ -301,7 +301,10 @@ built on another model family. It does not replace D11.*
 - Sanitizer base model `google/gemma-4-E4B-it` (4.5B effective parameters, the closest Gemma 4
   size to Qwen3-4B; Apache-2.0, not gated). Conditions 2 and 2-S use it zero-shot; 4 and 4-T use
   QLoRA adapters trained on `data/final-v7` with the D11 settings (`QLoRATrainingConfig`, early
-  stopping on validation loss, patience 1, best epoch kept), served as `gemma-c4` / `gemma-c4t`.
+  stopping on validation loss, patience 1, best epoch kept), served as `gemma-c4` / `gemma-c4t`. One
+  difference from D11: 2 samples per step × 8 accumulation steps instead of 4 × 4 (the same
+  effective batch of 16), because Gemma 4's 262k-token vocabulary made one adapter run out of
+  memory at 4 per step on the 44 GB L40S; decided after that failure, before any training step.
 - Training prompts come from the base model's own chat template (`chat_template_format`), so
   vLLM's chat endpoint serves the adapter with the prompt it was trained on. For Qwen this is
   byte-identical to the D11 prompts (checked on all 8,372 v7 examples). Gemma 4's one-sided

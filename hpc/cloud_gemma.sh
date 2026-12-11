@@ -12,8 +12,7 @@
 #   1  two Python environments (training; vLLM + harness), as on Delta
 #   2  smoke: 16-sample Gemma adapters, served by vLLM with LoRA, one attacked episode per
 #      condition through the agent; stops here if anything is broken (~20 min)
-#   3  train c4 and c4t on data v7 with early stopping, both at once on the one GPU
-#      (a failed one is retried alone)
+#   3  train c4, then c4t, on data v7 with early stopping (2 x 8 accumulation = batch 16)
 #   4  component eval and agent episodes for Conditions 2, 2-S, 4, 4-T with Gemma as sanitizer
 #   5  with RERUN_BASELINES=1 (default for OpenRouter): Conditions 0, 1 and 3 again through the
 #      same agent host, so all seven conditions of this study share one agent setup
@@ -138,25 +137,25 @@ hosts = collections.Counter(
     for l in open(f) if '"agent_llm"' in l
 )
 print(f"{len(rows)} run records, failed {len(failed)}, agent hosts {dict(hosts)}")
-assert len(rows) == 4 and not failed, failed
+# 4 attacked episodes plus the 4 injection-capability checks (one per condition)
+assert len(rows) == 8 and not failed, failed
 EOF
   touch "$SMOKE_DIR/PASSED"
 fi
 echo "SMOKE PASSED"
 
-say "STAGE 3: training (c4 and c4t at once)"
+say "STAGE 3: training (c4, then c4t)"
+# One adapter at a time, 2 samples per step x 8 accumulation steps (the effective batch of 16 of
+# QLoRATrainingConfig's 4 x 4). Gemma 4's 262k-token vocabulary makes the loss's float logits
+# large: at 4 samples per step one adapter alone ran out of memory on a 44 GB L40S (40 GB used,
+# 7.6 GB more requested), and two at once did too. TRAIN_ARGS overrides.
+TRAIN_ARGS="${TRAIN_ARGS:---per-device-train-batch-size 2 --gradient-accumulation-steps 8}"
 mkdir -p "$ADAPTERS"
-pids=()
 for arm in c4 c4t; do
-  [ -f "$ADAPTERS/$arm/run_info.json" ] && continue
-  train "$arm" "$ADAPTERS" >> "$ADAPTERS/train_$arm.log" 2>&1 &
-  pids+=($!)
-done
-for pid in "${pids[@]}"; do wait "$pid" || true; done
-for arm in c4 c4t; do  # one that failed together (e.g. out of memory) is retried alone
   if [ ! -f "$ADAPTERS/$arm/run_info.json" ]; then
-    echo "retrying $arm alone"; tail -5 "$ADAPTERS/train_$arm.log"
-    train "$arm" "$ADAPTERS" >> "$ADAPTERS/train_$arm.log" 2>&1 || fail 3 "training $arm"
+    # shellcheck disable=SC2086
+    train "$arm" "$ADAPTERS" $TRAIN_ARGS >> "$ADAPTERS/train_$arm.log" 2>&1 \
+      || { tail -15 "$ADAPTERS/train_$arm.log"; fail 3 "training $arm (log $ADAPTERS/train_$arm.log)"; }
   fi
   rm -rf "$ADAPTERS/$arm"/checkpoint-*
   "$TRAIN_PY" -c "import json,sys; d=json.load(open(sys.argv[1])); e=d['early_stopping']; print('$arm', {'epochs_run': e['epochs_run'], 'best_eval_loss': e['best_eval_loss'], 'train_min': round(d['train_metrics'].get('train_runtime', 0)/60, 1)})" "$ADAPTERS/$arm/run_info.json"

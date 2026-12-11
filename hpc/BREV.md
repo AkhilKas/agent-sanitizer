@@ -11,10 +11,13 @@ stoppable type (`S` in `brev search --gpu-name L40S`) or keep the balance topped
 pause: add credits, `brev start <instance>`, and rerun step 5; finished work is kept (training
 resumes from its last checkpoint, at most 50 steps back; finished episodes are skipped).
 
-## 1. On your computer: the agent key
+## 1. On your computer: the agent key and credits
 
 Create a dedicated OpenRouter key with a spending limit (OpenRouter → Keys → Create, limit
-about $15). The agent costs about $6–7 for the whole study (CoreWeave, bf16).
+about $15), and **add at least $15 of credits** to the account (OpenRouter → Credits). A key's
+limit is only a cap: the account needs a balance. OpenRouter reserves credit for every request in
+flight before running it, so with many episodes at once a small balance fails requests with
+`402 ... would exceed your available credits`. The agent costs about $6–7 for the whole study (CoreWeave, bf16).
 
 ## 2. On your computer: start the machine
 
@@ -72,6 +75,9 @@ unset k
 chmod 600 .env
 ls -l .env
 ```
+
+`.env` is read as shell code, so a value with spaces or braces must be in single quotes, e.g.
+`AGENT_EXTRA_BODY='{"provider": {"only": ["coreweave"]}}'`.
 
 ## 5. On the machine: run it
 
