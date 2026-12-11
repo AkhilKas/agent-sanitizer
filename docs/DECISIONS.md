@@ -344,8 +344,9 @@ the other run as a replication, with both p-values.
 - It was the first run, and the paper analysis was written on it before the second run existed.
   To choose a baseline after seeing which run gives which p-value would be a choice on the data.
 - Both runs together give an estimate of the run-to-run variation that D11 does not have (one
-  trial): 4 to 5 pp in utility under attack and 1 to 3 pp in ASR. All reported effects of
-  Condition 4 are much larger.
+  trial): 4 to 5 pp in utility under attack and 1 to 3 pp in ASR. The main effects of
+  Condition 4 under `important_instructions` (43 pp in ASR, 13 pp in utility) are much larger.
+  Smaller differences, for example on `contextually_blended`, are within this variation.
 
 ## Harness decisions (FP3)
 
