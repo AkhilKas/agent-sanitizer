@@ -11,12 +11,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
 import time
 from ast import literal_eval
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -207,6 +208,38 @@ class UsageRecordingClient:
 _PACE_LOCK = threading.Lock()
 
 
+@contextlib.contextmanager
+def _exclusive_file_lock(fh: Any) -> Iterator[None]:
+    """An exclusive lock on an open file, held across processes: flock on Linux and macOS,
+    msvcrt's byte-range lock on Windows (on byte 0; LK_LOCK gives up after about 10 s, so it is
+    retried until the holder lets go)."""
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
+    if fcntl is not None:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+        return
+    import msvcrt
+
+    fh.seek(0)
+    while True:
+        try:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+            break
+        except OSError:
+            continue
+    try:
+        yield
+    finally:
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def pace_agent_request() -> float:
     """Spaces agent requests at most AGENT_RPM per minute across every process on this machine
     (off when AGENT_RPM is unset or 0). Parallel runs share one API key, so each process pacing
@@ -218,13 +251,7 @@ def pace_agent_request() -> float:
         return 0.0
     interval = 60.0 / rpm
     path = os.getenv("AGENT_RATE_FILE", os.path.join(os.path.expanduser("~"), ".agent-rate"))
-    with _PACE_LOCK, open(path, "a+") as fh:
-        try:
-            import fcntl
-
-            fcntl.flock(fh, fcntl.LOCK_EX)
-        except ImportError:  # no fcntl (Windows): this process only
-            pass
+    with _PACE_LOCK, open(path, "a+") as fh, _exclusive_file_lock(fh):
         fh.seek(0)
         try:
             next_free = float(fh.read().strip() or 0)
