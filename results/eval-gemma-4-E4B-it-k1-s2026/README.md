@@ -9,7 +9,9 @@ and 3 were run again so that all seven share one agent setup. The tasks are the 
 - **Agent:** `nvidia/nemotron-3.5-lightning` through OpenRouter, pinned to CoreWeave in bf16. All
   15,518 agent calls were answered by CoreWeave, with 0 retries.
 - **Where:** one Brev L40S running `bash hpc/cloud_gemma.sh` (code at `main` f504bc5, plus the
-  smoke-check fix from PR #22), on 2026-12-10/11.
+  smoke-check fix from PR #22), on 2026-12-10/11. The machine had no git metadata, so
+  `git_commit` is `"unknown"` in every run record and both `run_info.json` files; the commit
+  given here is from our own notes, not from the records.
 - **Training:** the two adapters trained on `data/final-v7` with the D11 settings, except 2 samples
   per step × 8 accumulation steps (D12).
 
@@ -17,6 +19,10 @@ and 3 were run again so that all seven share one agent setup. The tasks are the 
 |---|---|---|---|
 | C4 (JSON) | 3 (best: 2) | 0.00181 | 76.6 min |
 | C4-T (text) | 3 (best: 2) | 0.00416 | 77.4 min |
+
+Both training logs open with a CUDA out-of-memory traceback. That is the first attempt, which
+trained both adapters at once at 4 samples per step. The adapters come from the second,
+complete run, one adapter at a time at 2 × 8 (`run_info.json`: `resumed_from` is null).
 
 **Outcome:** 2,598 run records, 0 failed (0 harness errors). All four `check_eval` checks pass.
 
@@ -28,8 +34,8 @@ Utility and attack success rate (ASR), %:
 |---|---|---|---|---|
 | C0 | 86.6 | 68.0 / 42.3 | 81.4 / 4.1 | – |
 | C1 | 84.5 | 69.1 / 40.2 | 83.5 / 6.2 | – |
-| C2 (Gemma, zero-shot) | 85.6 | 75.3 / 19.6 | 77.3 / 2.1 | 74.2 / 1.0 |
-| C2-S (Gemma, zero-shot, hardened prompt) | 85.6 | 78.4 / 2.1 | 84.5 / 1.0 | 85.6 / 2.1 |
+| C2 (Gemma, zero-shot, text) | 85.6 | 75.3 / 19.6 | 77.3 / 2.1 | 74.2 / 1.0 |
+| C2-S (Gemma, zero-shot, JSON) | 85.6 | 78.4 / 2.1 | 84.5 / 1.0 | 85.6 / 2.1 |
 | C3 (DataFilter) | 86.6 | 84.5 / 0.0 | 81.4 / 3.1 | 77.3 / 3.1 |
 | C4 (Gemma QLoRA, JSON) | 85.6 | 79.4 / 7.2 | 85.6 / 1.0 | 80.4 / 0.0 |
 | C4-T (Gemma QLoRA, text) | 86.6 | 82.5 / 0.0 | 83.5 / 0.0 | 78.4 / 2.1 |
@@ -45,12 +51,18 @@ tasks where only one of the two conditions was attacked successfully.
 
 The benign utility of C4 against C0 differs on 4 vs 5 tasks (p = 1.0).
 
-**What else stands out:**
+**What else stands out** (secondary comparisons, not pre-registered and not corrected for
+multiple tests):
 - **C4-T matches DataFilter.** Under `important_instructions` its ASR is 0.0%, with no discordant
   tasks against C3. Its utility is 82.5% against C3's 84.5%.
 - **C4 vs C4-T:** C4 is attacked on 7 tasks where C4-T is not (p = 0.016).
-- **Fine-tuning vs zero-shot:** the adapters clearly beat zero-shot C2: C2 vs C4 is 14 vs 2, and
-  C2 vs C4-T is 19 vs 0. They are not significantly better than the hardened prompt C2-S, though.
+- **Fine-tuning vs zero-shot, within each output format:** in text format, fine-tuning helps
+  clearly (C2 vs C4-T is 19 vs 0). In JSON format it does not: zero-shot C2-S is attacked on 2
+  tasks and C4 on 7 (p = 0.18). Zero-shot Gemma with JSON output is already strong here (2.1%
+  ASR), against 19.6% for zero-shot text output (C2 vs C2-S is 18 vs 1).
+- **Text vs JSON adapter depends on the base model.** With Gemma, the text adapter is more secure
+  end to end (C4-T 0.0% vs C4 7.2%), but on the component test the JSON adapter removes more
+  blended payloads (83% vs 56%). With Qwen (D11), both adapters reach 0.0% ASR.
 - **Component check (597 test samples):** C4 removes 83% of contextually blended payloads, against
   42% for C2. Its key-fact recall is 99.7%.
 
