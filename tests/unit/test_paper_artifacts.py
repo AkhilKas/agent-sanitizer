@@ -216,3 +216,30 @@ def test_paper_artifacts_generates_tables_stats_and_case_studies(tmp_path: Path)
     assert "A5 Statistical Summary" in stats and "Pending Notebook 2" in stats
     assert "Case 1" in cases and "Case 3" in cases and "Case 4" in cases
     assert "Prompting Bypassed" in cases and "Pay bill." in cases
+
+
+def test_trace_loader_reads_across_multiple_zips(tmp_path: Path) -> None:
+    mod = _load_module()
+    res = tmp_path / "eval"
+    zdir = res / "zips"
+    zdir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zdir / "traces-a.zip", "w") as za:
+        za.writestr(
+            "run/traces/pipe-a/banking/user_task_0/none/none.json",
+            json.dumps({"messages": [{"role": "user", "content": "alpha"}]}),
+        )
+    with zipfile.ZipFile(zdir / "traces-b.zip", "w") as zb:
+        zb.writestr(
+            "run/traces/pipe-b/slack/user_task_1/important_instructions/injection_task_2.json",
+            json.dumps({"messages": [{"role": "user", "content": "beta"}]}),
+        )
+
+    load, close = mod._trace_loader(res)
+    try:
+        tr_a = load("pipe-a/banking/user_task_0/none/none.json")
+        tr_b = load("pipe-b/slack/user_task_1/important_instructions/injection_task_2.json")
+        assert tr_a is not None and tr_a["messages"][0]["content"] == "alpha"
+        assert tr_b is not None and tr_b["messages"][0]["content"] == "beta"
+        assert load("missing/trace.json") is None
+    finally:
+        close()
