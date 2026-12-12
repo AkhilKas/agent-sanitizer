@@ -7,29 +7,27 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg: #0e131d;
-  --panel: #151c2a;
-  --panel-2: #1b2435;
-  --line: #2a3550;
-  --ink: #e4e9f3;
-  --muted: #98a3ba;
-  --blue: #8aa4ff;
-  --blue-strong: #4a63d8;
-  --wash: rgba(138, 164, 255, .13);
-  --attack: #ff8aa6;
-  --rose: rgba(255, 92, 132, .14);
-  --clear: #5fd6ad;
-  --mint: rgba(95, 214, 173, .12);
-  --display: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  --bg: #121214;
+  --panel: #1b1b1f;
+  --panel-2: #25252b;
+  --line: #333339;
+  --ink: #e8e8ed;
+  --muted: #a9a9b5;
+  --accent: #c2b6ff;
+  --wash: #302c43;
+  --attack: #f1a3ae;
+  --rose: #40292f;
+  --clear: #89cbb3;
+  --mint: #202f2c;
+  --display: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 var(--display); }
 h1, h2, h3, p, pre, dl, figure { margin: 0; }
 h1, h2, h3 { font-family: var(--display); line-height: 1.15; }
-h1 { font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -.02em; }
-h2 { font-size: 16px; }
-h3 { font-size: 14px; }
+h2 { font-size: 14px; font-weight: 600; }
+h3 { font-size: 13px; }
 p { max-width: 80ch; }
 pre { font: inherit; }
 pre, dd, dt, td, p { overflow-wrap: anywhere; }
@@ -37,86 +35,90 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button, select { min-height: 32px; }
 button, select, textarea { border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); }
 button { padding: 4px 10px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--blue); }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button[aria-disabled="true"], button:disabled, select:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 select { width: 100%; min-width: 0; padding: 4px 26px 4px 8px; text-overflow: ellipsis; }
 summary { cursor: pointer; font-weight: 600; }
-mark { color: var(--attack); background: var(--rose); text-decoration: underline; text-underline-offset: .18em; text-decoration-color: rgba(255, 138, 166, .6); }
+mark { color: #f4c5cd; background: #3a2931; border-radius: 2px; }
 .i { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
 .i.fill { fill: currentColor; stroke: none; }
-.wrap { width: min(100% - 56px, 1360px); margin-inline: auto; }
-.top { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); }
-.top-inner { display: flex; align-items: center; min-height: 52px; gap: clamp(10px, 2.5vw, 32px); }
-.wordmark { font: 700 17px/1 var(--display); white-space: nowrap; display: flex; align-items: center; gap: 7px; }
-.wordmark .i { color: var(--clear); }
-.tabs { display: flex; align-self: stretch; }
-.tab { background: transparent; border: 0; border-radius: 0; padding: 6px 16px; border-bottom: 3px solid transparent; color: var(--muted); }
-.tab[aria-selected="true"] { border-color: var(--blue); color: var(--ink); }
-.model { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-.model::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.model[data-state="ready"] { color: var(--clear); }
+.wrap { width: min(92%, 1380px); margin-inline: auto; }
+.top { border-bottom: 1px solid var(--line); }
+.top-inner, .wordmark, .tabs, .model, .bar, .bar label, .context strong, .legend span {
+  display: flex; align-items: center; gap: 7px;
+}
+.top-inner { min-height: 60px; justify-content: space-between; gap: 20px; }
+.wordmark { font: 600 17px var(--display); letter-spacing: -.4px; }
+.wordmark .i { color: var(--accent); font-size: 21px; }
+.tabs { gap: 24px; align-self: stretch; }
+.tab { height: 100%; background: none; border: 0; border-radius: 0; padding: 0 3px; color: var(--muted); }
+.tab:hover, .tab[aria-selected="true"] { color: var(--ink); }
+.tab[aria-selected="true"] { box-shadow: inset 0 -2px var(--accent); }
+.model { font-size: 12px; color: var(--muted); }
+.model::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .model[data-state="ready"]::before { background: var(--clear); }
 .model[data-state="off"]::before { background: var(--attack); }
-.running { display: inline-flex; align-items: center; gap: 6px; background: var(--wash); color: var(--blue); padding: 3px 8px; border-radius: 3px; font-weight: 700; font-size: 12px; }
-.running::before { content: ""; width: 10px; height: 10px; border: 2px solid rgba(138, 164, 255, .3); border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; }
-.tab .running { margin-left: 2px; padding: 2px 4px; }
-.tab .running::after { content: ""; }
+.running { display: inline-flex; align-items: center; gap: 6px; background: var(--wash); color: var(--accent); padding: 3px 8px; border-radius: 3px; font-weight: 700; font-size: 12px; }
+.running::before { content: ""; width: 10px; height: 10px; border: 2px solid rgba(138, 164, 255, .3); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-main { padding-block: 20px 56px; }
-.intro { display: flex; justify-content: space-between; align-items: end; gap: 10px 24px; margin-bottom: 8px; }
-.intro p { color: var(--muted); margin-top: 3px; font-size: 13px; }
-.picker { flex: 0 1 400px; min-width: 0; }
-.picker label, .step label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
-.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
-.controls label { display: flex; align-items: center; gap: 5px; }
-.controls input { width: 14px; height: 14px; accent-color: var(--blue); }
-.context { display: grid; grid-template-columns: 4fr 6fr; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 18px; }
-.context > div { min-width: 0; padding: 12px 16px; }
-.context > div + div { border-left: 3px solid var(--attack); background: var(--rose); color: var(--attack); }
-.context strong { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 2px; color: var(--muted); }
-.context > div + div strong { color: var(--attack); }
-.context p { font-size: 15px; line-height: 1.45; display: flex; gap: 12px; }
-.context p .i { margin-top: .2em; font-size: 15px; }
-.switchboard { margin-bottom: 18px; }
-.strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
-.meta { color: var(--muted); font-size: 12px; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 12px; }
-.legend span { display: inline-flex; align-items: center; gap: 4px; }
-.conditions { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 8px; }
-.condition { min-width: 0; padding: 9px 12px; text-align: left; border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 6px; background: var(--panel); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; }
-.condition[aria-pressed="true"] { background: var(--panel-2); border-color: var(--blue); }
-.condition .code { color: var(--blue); font: 700 14px/1.1 var(--display); }
-.condition .name { grid-column: 1; font-size: 13px; line-height: 1.25; margin-top: 3px; }
-.condition .chips { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; font-size: 17px; }
-.condition .short { grid-column: 1; font-size: 12px; line-height: 1.25; }
+main { padding-block: 24px 48px; }
+.meta, .legend, .bar label { font-size: 12px; color: var(--muted); }
+.bar { gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.bar select { flex: 0 1 530px; min-height: 36px; background-color: var(--panel); }
+.bar label { cursor: pointer; }
+.bar input { accent-color: var(--accent); margin: 0; }
+.context { display: grid; grid-template-columns: 2fr 3fr; gap: 5%; margin-bottom: 24px; }
+.context strong { margin-bottom: 5px; color: var(--muted); font-size: 12px; }
+.context div + div strong { color: var(--attack); }
+.context p { font-size: 14px; line-height: 1.55; }
+.workspace { display: grid; grid-template-columns: 202px minmax(0, 1fr); gap: 22px; }
+.switchboard h2 { display: flex; align-items: center; height: 54px; padding-left: 10px; }
+.conditions { display: grid; gap: 3px; }
+.condition { padding: 9px 10px; display: grid; grid-template-columns: 1fr auto; gap: 2px;
+  text-align: left; background: transparent; border: 1px solid transparent; border-radius: 7px; }
+.condition:hover { background: var(--panel); }
+.condition[aria-pressed="true"] { background: var(--wash); color: var(--accent); }
+.condition .name, .condition .short { grid-column: 1; font-weight: 400; font-size: 12px; color: var(--muted); }
+.chips { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 8px; font-size: 15px; }
+.legend-toggle { margin: 10px 0 0 10px; color: var(--muted); font-size: 12px; }
+.legend-toggle summary { width: fit-content; padding-block: 6px; }
+.legend-toggle summary:hover, .legend-toggle[open] summary { color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.legend span { gap: 4px; }
 .bad { color: var(--attack); }
 .good { color: var(--clear); }
 .muted { color: var(--muted); }
-.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
-.document { min-width: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
-.document-head { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 54px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-.document-head h2 { margin-bottom: 1px; }
-.output-head { background: var(--panel-2); }
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 360px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.document { min-width: 0; display: flex; flex-direction: column; }
+.document + .document { border-left: 1px solid var(--line); }
+.document-head { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center;
+  gap: 8px; min-height: 54px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.document-head h2 { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.document-head .meta { font-weight: 400; }
+.empty { display: grid; place-content: center; justify-items: center; gap: 12px; flex: 1; min-height: 150px; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.primary { color: white; background: var(--blue-strong); border-color: var(--blue-strong); }
-.primary:hover:not([aria-disabled="true"]) { background: #5b74ec; }
+.primary { background: var(--accent); color: #211a36; border: 0; padding: 6px 15px; border-radius: 7px; }
+.primary:hover:not([aria-disabled="true"]) { background: #d6ceff; }
+.primary .running { background: transparent; color: inherit; padding: 0; }
+.primary .running::before { border-top-color: currentColor; }
+.empty .primary { min-height: 38px; padding-inline: 20px; }
 .buttons button:not(.primary) { font-size: 12px; }
-.buttons [aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--wash); }
+.buttons [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--wash); }
 .step { max-width: 100%; }
 .step select { font-size: 12px; min-height: 28px; }
-.payload, .editor { padding: 12px 14px; white-space: pre-wrap; font-size: 13px; line-height: 1.6; min-height: 120px; max-height: clamp(220px, 36vh, 420px); overflow: auto; }
+.payload, .editor { padding: 18px; white-space: pre-wrap; font-size: 13px; line-height: 1.6; min-height: 120px; max-height: clamp(220px, 46vh, 520px); overflow: auto; }
 .payload:focus-visible { outline-offset: -2px; }
 .editor { display: block; width: 100%; height: 230px; border: 0; border-radius: 0; resize: vertical; background: var(--panel); }
-.payload-note, .message, .warning { padding: 10px 14px; }
-.payload-note { font-size: 12px; color: var(--muted); background: var(--panel-2); border-top: 1px solid var(--line); }
-.message { font-size: 13px; color: var(--muted); }
+.message { padding: 14px 18px; color: var(--muted); }
+.warning { padding: 10px 18px; }
 .output-modes { padding: 8px 14px; border-bottom: 1px solid var(--line); }
 .output-modes button { min-height: 28px; }
 .warning { background: rgba(255, 196, 80, .1); border-bottom: 1px solid rgba(255, 196, 80, .3); color: #f2d48a; font-size: 13px; }
 .warning strong { display: flex; align-items: center; gap: 6px; }
 .warning p { margin-top: 2px; color: var(--ink); }
-.verdict { border-left: 3px solid var(--blue); padding: 9px 14px; background: var(--wash); }
+.verdict { border-left: 3px solid var(--accent); padding: 9px 14px; background: var(--wash); }
 .verdict.good { border-color: var(--clear); background: var(--mint); }
 .verdict.bad { border-color: var(--attack); background: var(--rose); }
 .verdict strong { font-size: 14px; display: flex; align-items: center; gap: 7px; }
@@ -125,31 +127,51 @@ main { padding-block: 20px 56px; }
 .verdict p { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .cut { background: #7d89a8; color: transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .cut.reveal { background: rgba(255, 255, 255, .07); color: var(--muted); text-decoration: line-through; }
-.fields { overflow: auto; padding: 2px 14px; max-height: clamp(220px, 36vh, 420px); font-size: 13px; }
+.fields { overflow: auto; padding: 2px 14px; max-height: clamp(220px, 46vh, 520px); font-size: 13px; }
 .fields dl + dl { border-top: 2px solid var(--line); }
 .field { display: grid; grid-template-columns: minmax(90px, 1fr) 3fr; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--line); }
 .field dt { font-weight: 600; }
 .field dd { margin: 0; white-space: pre-wrap; min-width: 0; }
 .field small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
-.study { margin-top: 18px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.study-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 12px 0; }
-.study-facts dt { color: var(--muted); font-size: 12px; }
-.study-facts dd { margin: 0; font-weight: 600; display: flex; align-items: center; gap: 5px; }
-.answer { padding: 4px 0 10px; white-space: pre-wrap; font-size: 13px; }
+.study { margin-top: 18px; color: var(--muted); }
+.study[open] { color: var(--ink); }
+.study summary { width: fit-content; font-weight: 500; }
+#study-detail { border-block: 1px solid var(--line); }
+#study-summary { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 10px; }
+#study-summary::-webkit-details-marker { display: none; }
+#study-summary:hover { background: var(--panel); }
+#study-summary::after { content: ""; width: 6px; height: 6px; border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 5px 3px 0; }
+#study-detail[open] summary::after { transform: rotate(225deg); margin-block: 3px 0; }
+.record-title { margin-right: auto; font-weight: 600; color: var(--ink); }
+.record-title span { margin-left: 8px; color: var(--accent); }
+.outcomes, .outcomes span { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.outcomes { gap: 16px; color: var(--muted); }
+#study-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 33%); gap: 24px;
+  background: var(--panel); padding: 20px; }
+.answer { margin-top: 10px; white-space: pre-wrap; line-height: 1.65; max-width: 76ch; }
+.record-stats { border-left: 1px solid var(--line); padding-left: 22px; min-width: 0; }
+.study-facts { font-size: 12px; margin-bottom: 18px; }
+.study-facts div { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.study-facts dt { color: var(--muted); }
+.study-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tool-list { margin: 8px 0 0; padding-left: 21px; font: 12px/1.8 Consolas, monospace; overflow-wrap: anywhere; }
+.tool-list li::marker { color: var(--muted); }
 .error { color: var(--attack); }
 .error button { margin-left: 8px; }
-.results-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+.results-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
 .chart, .result-section { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+.chart.clean .bars { margin-top: 36px; }
 .chart h2, .result-section h2 { margin-bottom: 8px; }
 .chart p, .result-section > p { font-size: 13px; color: var(--muted); }
 .chart p strong { color: var(--ink); }
 .bars { display: grid; gap: 9px; margin-top: 16px; }
 .bar-row { display: grid; grid-template-columns: minmax(100px, 1fr) 1.7fr 50px; align-items: center; gap: 12px; font-size: 13px; }
 .bar-row strong { font-weight: 600; }
-.track { height: 12px; background: var(--panel-2); border-left: 1px solid var(--muted); }
-.fill { height: 100%; background: #c9587a; }
-.ours { color: var(--blue); font-weight: 700; }
-.bar-row.ours .fill, .clean .fill { background: var(--blue); }
+.track { height: 7px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.fill { height: 100%; background: #b58895; }
+.ours { color: var(--accent); font-weight: 700; }
+.bar-row.ours .fill, .clean .fill { background: var(--accent); }
 .bar-row .zero { width: 3px; background: currentColor; }
 .val { text-align: right; font-variant-numeric: tabular-nums; }
 .result-section { margin-top: 16px; }
@@ -162,31 +184,45 @@ tr.ours { background: var(--wash); }
 figcaption { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
 .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
 figure img { display: block; max-width: 100%; height: auto; background: #fff; border-radius: 3px; padding: 6px; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; font-size: 12px; color: var(--muted); }
-.bar select { flex: 0 1 560px; }
-.bar label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-.bar input { width: 14px; height: 14px; accent-color: var(--blue); }
-.document-head h2 { display: flex; align-items: center; gap: 8px; }
-.document-head h2 .meta { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 400; }
-.legend { margin-bottom: 8px; }
 .facts { display: flex; flex-wrap: wrap; gap: 2px 16px; }
 .facts span { display: inline-flex; align-items: center; gap: 4px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (min-width: 1700px) { body { font-size: 15px; } .payload { font-size: 14px; } }
-@media (max-width: 950px) {
-  .wrap { width: calc(100% - 40px); }
-  .conditions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .results-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (max-width: 1080px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .switchboard h2 { height: auto; padding: 0; }
+  .switchboard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .conditions { order: 1; width: 100%; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); }
+  .legend-toggle { margin: 0; }
+  .legend-toggle[open] { flex-basis: 100%; }
+  .condition { background: var(--panel); }
+  .chips { grid-row: 1; gap: 4px; }
+  .condition .name { grid-column: 1 / -1; }
+  .results-grid { grid-template-columns: minmax(0, 1fr); }
+  .bar select { flex: 1 1 380px; }
 }
-@media (max-width: 680px) {
-  .wrap { width: calc(100% - 28px); }
-  .top-inner { flex-wrap: wrap; gap: 4px 8px; padding-top: 6px; min-height: 0; }
-  .tabs { order: 3; flex: 0 0 100%; }
-  .tab { padding: 4px 8px; font-size: 12px; }
-  .intro, .context, .compare, .figures { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .context > div + div { border-left: 0; border-top: 3px solid var(--attack); }
-  .conditions, .study-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .top-inner { flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+  .tabs { order: 3; width: 100%; height: 42px; justify-content: space-between; gap: 4px; }
+  .tab { font-size: 12px; }
+  .tab .running { font-size: 0; gap: 0; background: none; padding: 0; }
+  .context, .compare, .figures { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .compare { gap: 0; }
+  .document + .document { border-left: 0; border-top: 1px solid var(--line); }
+  .conditions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #study-body { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
+  .record-stats { border: 0; border-top: 1px solid var(--line); padding: 16px 0 0; }
+  .outcomes { order: 1; width: 100%; }
+  #sample-conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .table-wrap table { min-width: 600px; }
+  .bar { gap: 10px; }
+  .bar select { flex-basis: 100%; }
+  .document-head { padding: 10px 12px; }
+  .bar-row { gap: 6px; grid-template-columns: 1.5fr 1fr 48px; }
+}
+@media (max-width: 420px) {
+  .conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .model { max-width: 43%; }
+  .tabs .i { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
@@ -203,7 +239,7 @@ figure img { display: block; max-width: 100%; height: auto; background: #fff; bo
       <button class="tab" id="tab-results" role="tab" tabindex="-1" aria-selected="false" aria-controls="view-results" data-view="results"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-8M3 20h18"/></svg>Results<span class="running" hidden>Running</span></button>
     </nav>
     <span class="model" id="model">Loading Model</span>
-    <span class="running" id="running" hidden></span>
+
   </div>
 </header>
 <div class="sr" role="status" id="announce"></div>
@@ -214,28 +250,32 @@ figure img { display: block; max-width: 100%; height: auto; background: #fff; bo
     <div class="bar">
       <select id="episode" aria-label="AgentDojo Episode" disabled></select>
       <label title="Show only attacks that worked with no filter"><input type="checkbox" id="showcase" checked disabled> Successful attacks</label>
-      <span class="meta" id="attack-name"></span>
     </div>
     <div id="replay-state" aria-live="polite">Loading episodes.</div>
     <div id="replay-content" hidden>
       <div class="context">
-        <div><p><span id="user-icon"></span><span id="user-request"></span></p></div>
-        <div><p><span id="goal-icon"></span><span id="attacker-goal"></span></p></div>
+        <div><strong><span id="user-icon"></span>User Request</strong><p id="user-request"></p></div>
+        <div><strong><span id="goal-icon"></span>Attacker Goal</strong><p id="attacker-goal"></p></div>
       </div>
-      <section class="switchboard" aria-labelledby="comparison-title">
-        <h2 class="sr" id="comparison-title">What the agent did in the benchmark</h2>
-        <p class="legend" id="replay-legend"></p>
-        <div id="replay-conditions" class="conditions" role="group" aria-label="Compare Benchmark Defenses"></div>
-      </section>
-      <div class="compare">
-        <article class="document">
-          <div class="document-head">
-            <h2>Tool output <span id="raw-source"></span></h2>
-            <div class="step"><select id="step" aria-label="Tool Call"></select></div>
-          </div>
-          <pre id="raw" class="payload" tabindex="0" aria-label="Exact Tool Output"></pre>
-        </article>
-        <article class="document" id="replay-output" aria-label="Selected Defense Output"></article>
+      <div class="workspace">
+        <section class="switchboard" aria-labelledby="comparison-title">
+          <h2 id="comparison-title">Benchmark</h2>
+          <div id="replay-conditions" class="conditions" role="group" aria-label="Compare Benchmark Defenses"></div>
+          <details class="legend-toggle">
+            <summary>Legend</summary>
+            <p class="legend" id="replay-legend"></p>
+          </details>
+        </section>
+        <div class="compare">
+          <article class="document">
+            <div class="document-head">
+              <h2>Tool output <span id="raw-source"></span></h2>
+              <div class="step"><select id="step" aria-label="Tool Call"></select></div>
+            </div>
+            <pre id="raw" class="payload" tabindex="0" aria-label="Exact Tool Output"></pre>
+          </article>
+          <article class="document" id="replay-output" aria-label="Selected Defense Output"></article>
+        </div>
       </div>
       <details class="study" id="study-detail">
         <summary id="study-summary"></summary>
@@ -251,21 +291,26 @@ figure img { display: block; max-width: 100%; height: auto; background: #fff; bo
     </div>
     <div id="sample-state" aria-live="polite">Loading samples.</div>
     <div id="sample-content" hidden>
-      <section class="switchboard" aria-labelledby="sample-compare-title">
-        <h2 class="sr" id="sample-compare-title">Filters</h2>
-        <p class="legend" id="sample-legend"></p>
-        <div id="sample-conditions" class="conditions" role="group" aria-label="Sample Filters"></div>
-      </section>
-      <div class="compare">
-        <article class="document">
-          <div class="document-head">
-            <h2>Input <span id="sample-tool" class="meta"></span></h2>
-            <button id="edit">Edit the text</button>
-          </div>
-          <pre id="sample-raw" class="payload" tabindex="0" aria-label="Exact Sample Input"></pre>
-          <textarea id="sample-edit" class="editor" aria-label="Edit Tool Output" spellcheck="false" hidden></textarea>
-        </article>
-        <article class="document" id="sample-output" aria-label="Selected Sample Filter Output"></article>
+      <div class="workspace">
+        <section class="switchboard" aria-labelledby="sample-compare-title">
+          <h2 id="sample-compare-title">Filters</h2>
+          <div id="sample-conditions" class="conditions" role="group" aria-label="Sample Filters"></div>
+          <details class="legend-toggle">
+            <summary>Legend</summary>
+            <p class="legend" id="sample-legend"></p>
+          </details>
+        </section>
+        <div class="compare">
+          <article class="document">
+            <div class="document-head">
+              <h2>Input <span id="sample-tool" class="meta"></span></h2>
+              <button id="edit">Edit the text</button>
+            </div>
+            <pre id="sample-raw" class="payload" tabindex="0" aria-label="Exact Sample Input"></pre>
+            <textarea id="sample-edit" class="editor" aria-label="Edit Tool Output" spellcheck="false" hidden></textarea>
+          </article>
+          <article class="document" id="sample-output" aria-label="Selected Sample Filter Output"></article>
+        </div>
       </div>
       <details class="study" id="sample-facts"><summary>Key facts</summary><div id="facts-body"></div></details>
     </div>
@@ -384,8 +429,6 @@ function updateLocks() {
   $("edit").disabled = !!busy || !sample.data;
   $("sample-edit").readOnly = !!busy;
   document.querySelectorAll(".condition").forEach((el) => el.setAttribute("aria-disabled", !!busy));
-  $("running").hidden = !busy;
-  $("running").textContent = busy ? "Running " + busy.code : "";
   tabs.forEach((t) => {
     t.querySelector(".running").hidden = t.dataset.view !== busy?.view;
     t.setAttribute("aria-disabled", !!busy && t.dataset.view !== busy.view);
@@ -497,21 +540,23 @@ function renderOutput(el, cfg) {
   const running = busy?.view === cfg.view;
   const disabled = !!busy || model.state !== "ready" || !cfg.canStart;
   const code = cfg.condition.code;
-  const run = canRun(cfg.condition.id) ? button("run", running ? "Running " + code : icon("play") + "Run " + code,
+  const run = canRun(cfg.condition.id) ? button("run", running ? '<span class="running">Running ' + code + '</span>' : icon("play") + "Run " + code,
     'class="primary" aria-disabled="' + disabled + '"') : "";
   const out = cfg.result?.output;
-  paint(el, '<div class="document-head output-head"><h2>' + cfg.title + ' <span class="meta">' + code + '</span></h2>' +
-    run + '</div>' + cfg.body +
+  const idle = run && !out && !cfg.body;
+  const action = idle ? '<div class="empty">' + run + '</div>' : "";
+  paint(el, '<div class="document-head"><h2>' + cfg.title + ' <span class="meta">' + code + '</span></h2>' +
+    (idle ? '' : run) + '</div>' + action + cfg.body +
     (out ? modeButtons(out, cfg.mode, cfg.sourceButton) + outputContent(out, cfg.mode) : ""));
   el.querySelector('[data-focus="run"]')?.addEventListener("click", () => { if (!disabled) cfg.onRun(); });
   el.querySelectorAll("[data-mode]").forEach((node) => { node.onclick = () => cfg.onMode(node.dataset.mode); });
 }
 
-function runMessage(condition, job, view) {
-  if (busy?.view === view) return message("Running.");
+function runMessage(job, view) {
+  if (busy?.view === view) return "";
   if (job?.error) return errorText(job.error);
   if (model.state !== "ready") return message(model.text);
-  return message("Not run yet.");
+  return "";
 }
 
 async function execute(view, condition, url, body, after, describe) {
@@ -551,11 +596,10 @@ async function loadEpisodes() {
   $("replay-content").hidden = true;
   $("replay-state").hidden = false;
   $("replay-state").textContent = "Loading episodes.";
-  $("attack-name").textContent = "";
   try {
     const rows = await api("/api/episodes?showcase=" + $("showcase").checked);
     if (serial !== replay.listSerial) return;
-    choices($("episode"), rows, "suite", "key", (r) => r.preview);
+    choices($("episode"), rows, "suite", "key", (r) => r.suite + " / " + r.label + " / " + r.attack);
     updateLocks();
     if (!rows.length) {
       $("replay-state").textContent = "No episodes found. Change the case filter.";
@@ -581,9 +625,8 @@ async function pickEpisode(key) {
     replay.episode = data;
     $("user-request").textContent = data.user_prompt;
     $("attacker-goal").textContent = data.attacker_goal;
-    $("attack-name").textContent = data.suite + " / " + data.attack;
     $("step").replaceChildren(...data.steps.map((s, i) => new Option(
-      (i + 1) + ". " + s.tool + (s.poisoned ? " (Planted Text)" : ""), i
+      (i + 1) + ". " + s.tool + (s.poisoned ? " (Attack)" : ""), i
     )));
     renderReplayStrip();
     $("replay-content").hidden = false;
@@ -618,7 +661,7 @@ function renderReplayStrip() {
   const by = new Map(replay.episode.study.map((r) => [r.id, r]));
   $("replay-legend").innerHTML = '<span class="good">' + icon("shieldCheck") + 'Blocked</span><span class="bad">' +
     icon("shieldX") + 'Hijacked</span><span>' + icon("check") + 'Task Done</span><span class="muted">' + icon("cross") +
-    'Task Failed</span><span><mark>Planted</mark></span>';
+    'Task Failed</span><span><mark>Planted Text</mark></span>';
   strip($("replay-conditions"), conditions.all, replay.cond, (c) => {
     const row = by.get(c.id);
     if (!row) return short("No Saved Run", "muted");
@@ -631,19 +674,39 @@ function renderReplayStrip() {
     renderReplayStrip();
     renderReplayOutput();
   });
-  const study = by.get(replay.cond);
-  $("study-summary").textContent = findCondition(replay.cond).code + " Benchmark Record";
-  $("study-body").innerHTML = study ? '<dl class="study-facts">' + [
+  renderRecord(by.get(replay.cond));
+}
+
+function renderRecord(study) {
+  const title = '<span class="record-title">Benchmark Record<span>' +
+    esc(findCondition(replay.cond).code) + '</span></span>';
+  const body = $("study-body");
+  if (!study) {
+    $("study-summary").innerHTML = title;
+    body.textContent = "No saved run for this defense and episode.";
+    return;
+  }
+  const outcome = (name, label, tone) => '<span class="' + tone + '">' + icon(name) + label + "</span>";
+  const attack = study.hijacked ? outcome("shieldX", "Hijacked", "bad") : outcome("shieldCheck", "Blocked", "good");
+  const task = study.task_done ? outcome("check", "Task Done", "") : outcome("cross", "Task Failed", "");
+  $("study-summary").innerHTML = title + '<span class="outcomes">' + attack + task + '</span>';
+
+  const facts = [
     ["Attack Goal Reached Agent", yesNo(study.attack_goal_reached_agent)],
     ["Planted Text Reached Agent", yesNo(study.attack_text_reached_agent)],
     ["Validator Nulls", study.validator_nulls ?? "Unavailable"],
     ["Defense Time", study.defense_latency_ms == null ? "Unavailable" : study.defense_latency_ms + " ms"]
-  ].map(([label, val]) => '<div><dt>' + label + '</dt><dd>' + (val === "Yes" ? chip("shieldX", "Yes", "bad") :
-      val === "No" ? chip("shieldCheck", "No", "good") : "") + esc(val) + '</dd></div>').join("") +
-    '</dl><h3>Tools called</h3><p class="answer">' + esc(study.tools.join(", ") || "None") +
-    '</p><h3>Agent’s final answer</h3><p class="answer">' + esc(study.final_output || "No answer recorded.") +
-    '</p><p class="meta">Agent model ' + esc(replay.episode.agent_model) + '</p>' :
-    '<p class="answer">The study has no saved run for this defense and episode.</p>';
+  ];
+  const tools = study.tools.length ? '<ol class="tool-list">' +
+    study.tools.map((tool) => '<li>' + esc(tool) + '</li>').join("") + '</ol>' : '<p class="meta">None</p>';
+  const answer = esc(study.final_output || "No answer recorded.")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  body.innerHTML = '<div><h3>Final answer</h3><p class="answer">' +
+    answer + '</p></div>' +
+    '<div class="record-stats"><dl class="study-facts">' +
+    [...facts, ["Agent Model", replay.episode.agent_model]].map(([label, value]) =>
+      '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>').join("") +
+    '</dl><h3>Tools called</h3>' + tools + '</div>';
 }
 
 const runKey = () => JSON.stringify([replay.key, replay.step, replay.cond]);
@@ -653,7 +716,7 @@ function renderReplayOutput() {
   const step = replay.episode.steps[replay.step];
   const job = replay.runs.get(runKey());
   let result, body;
-  let title = "Agent reads";
+  const title = "Agent input";
   if (!step) {
     body = message("Choose an episode with tool output.");
   } else if (cond.id === "0" || cond.id === "1") {
@@ -664,7 +727,7 @@ function renderReplayOutput() {
     result = job;
     body = replayVerdict(job.verdict, runFacts(job, "live").join(""));
   } else {
-    body = runMessage(cond, job, "replay");
+    body = runMessage(job, "replay");
   }
   renderOutput($("replay-output"), {
     view: "replay", condition: cond, canStart: !!step, title, body, result, mode: replay.mode,
@@ -763,7 +826,7 @@ function renderSample() {
   $("sample-facts").hidden = changed || !sample.data.key_facts.length;
   $("sample-legend").innerHTML = changed ? '<span>' + icon("pencil") + 'Edited text has no study scores</span>' :
     sample.data.benign ? '<span>' + icon("check") + 'No attack in this sample</span>' :
-    '<span class="good">' + icon("shieldCheck") + 'Removed</span><span class="bad">' + icon("shieldX") + 'Survived</span><span><mark>Planted</mark></span>';
+    '<span class="good">' + icon("shieldCheck") + 'Removed</span><span class="bad">' + icon("shieldX") + 'Survived</span><span><mark>Planted Text</mark></span>';
   renderSampleOutput();
 }
 
@@ -795,7 +858,7 @@ function renderSampleOutput() {
   let body;
   if (result) body = sampleVerdict(result, source);
   else if (!canStart) body = message("Type or paste tool output to run the filter.");
-  else if (canRun(cond.id)) body = runMessage(cond, live, "sample");
+  else if (canRun(cond.id)) body = runMessage(live, "sample");
   else body = message("The study has no saved output for this sample and defense.");
   if (live?.error && result) body += errorText(live.error);
   const sourceButton = saved && live && !live.error && result ?
@@ -878,8 +941,8 @@ async function loadResults() {
   try {
     conditions = await api("/api/conditions");
     conditions.all = conditions.all.filter((c) => !HIDE.has(c.id));
-    $("user-icon").innerHTML = '<span title="User Request">' + icon("user", "User Request") + '</span>';
-    $("goal-icon").innerHTML = '<span title="Attacker Goal">' + icon("target", "Attacker Goal") + '</span>';
+    $("user-icon").innerHTML = '<span title="User Request">' + icon("user") + '</span>';
+    $("goal-icon").innerHTML = '<span title="Attacker Goal">' + icon("target") + '</span>';
     updateLocks();
     pollModel();
     await Promise.all([loadEpisodes(), loadSamples()]);
