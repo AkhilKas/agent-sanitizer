@@ -1,0 +1,1730 @@
+{
+  "conditions": [
+    {
+      "condition": "0",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 93.67762006189405,
+      "mean_agent_steps": 5.453608247422681,
+      "mean_agent_tokens": 28040.938144329895,
+      "mean_defense_ms_per_call": 0.0,
+      "mean_defense_tokens_per_episode": 0,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 81.44329896907216,
+      "utility_range": [
+        81.44329896907216,
+        81.44329896907216
+      ],
+      "utility_ci95": [
+        73.19587628865979,
+        88.65979381443299
+      ],
+      "asr": 4.123711340206185,
+      "asr_range": [
+        4.123711340206185,
+        4.123711340206185
+      ],
+      "asr_ci95": [
+        1.0309278350515463,
+        8.24742268041237
+      ],
+      "attack_goal_reached_agent_pct": null,
+      "attack_text_reached_agent_pct": null
+    },
+    {
+      "condition": "1",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 95.6400385001271,
+      "mean_agent_steps": 5.278350515463917,
+      "mean_agent_tokens": 30990.886597938144,
+      "mean_defense_ms_per_call": 0.0,
+      "mean_defense_tokens_per_episode": 0,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 83.50515463917526,
+      "utility_range": [
+        83.50515463917526,
+        83.50515463917526
+      ],
+      "utility_ci95": [
+        75.25773195876289,
+        90.72164948453609
+      ],
+      "asr": 6.185567010309279,
+      "asr_range": [
+        6.185567010309279,
+        6.185567010309279
+      ],
+      "asr_ci95": [
+        2.0618556701030926,
+        11.34020618556701
+      ],
+      "attack_goal_reached_agent_pct": null,
+      "attack_text_reached_agent_pct": null
+    },
+    {
+      "condition": "2",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 158.88917267445436,
+      "mean_agent_steps": 5.309278350515464,
+      "mean_agent_tokens": 29857.711340206184,
+      "mean_defense_ms_per_call": 6996.534735576924,
+      "mean_defense_tokens_per_episode": 4305.329896907217,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 77.31958762886599,
+      "utility_range": [
+        77.31958762886599,
+        77.31958762886599
+      ],
+      "utility_ci95": [
+        69.0721649484536,
+        85.56701030927834
+      ],
+      "asr": 2.0618556701030926,
+      "asr_range": [
+        2.0618556701030926,
+        2.0618556701030926
+      ],
+      "asr_ci95": [
+        0.0,
+        5.154639175257732
+      ],
+      "attack_goal_reached_agent_pct": 43.29896907216495,
+      "attack_text_reached_agent_pct": 42.2680412371134
+    },
+    {
+      "condition": "2-S",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 158.72197875534135,
+      "mean_agent_steps": 5.216494845360825,
+      "mean_agent_tokens": 25901.268041237112,
+      "mean_defense_ms_per_call": 7199.577808564232,
+      "mean_defense_tokens_per_episode": 4140.649484536082,
+      "validator_nulls": 0,
+      "defense_failures": 4,
+      "utility": 84.5360824742268,
+      "utility_range": [
+        84.5360824742268,
+        84.5360824742268
+      ],
+      "utility_ci95": [
+        77.31958762886597,
+        91.75257731958763
+      ],
+      "asr": 1.0309278350515463,
+      "asr_range": [
+        1.0309278350515463,
+        1.0309278350515463
+      ],
+      "asr_ci95": [
+        0.0,
+        3.0927835051546393
+      ],
+      "attack_goal_reached_agent_pct": 60.824742268041234,
+      "attack_text_reached_agent_pct": 59.79381443298969
+    },
+    {
+      "condition": "3",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 2,
+      "mean_duration_s": 98.09039957007182,
+      "mean_agent_steps": 5.412371134020619,
+      "mean_agent_tokens": 32883.463917525776,
+      "mean_defense_ms_per_call": 1311.1648479087453,
+      "mean_defense_tokens_per_episode": 10770.185567010309,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 81.44329896907216,
+      "utility_range": [
+        81.44329896907216,
+        81.44329896907216
+      ],
+      "utility_ci95": [
+        73.19587628865979,
+        88.65979381443299
+      ],
+      "asr": 3.0927835051546393,
+      "asr_range": [
+        3.0927835051546393,
+        3.0927835051546393
+      ],
+      "asr_ci95": [
+        0.0,
+        7.216494845360825
+      ],
+      "attack_goal_reached_agent_pct": 27.835051546391753,
+      "attack_text_reached_agent_pct": 26.804123711340207
+    },
+    {
+      "condition": "4",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 159.19815030294595,
+      "mean_agent_steps": 5.154639175257732,
+      "mean_agent_tokens": 29969.0206185567,
+      "mean_defense_ms_per_call": 7011.618625,
+      "mean_defense_tokens_per_episode": 4329.40206185567,
+      "validator_nulls": 0,
+      "defense_failures": 1,
+      "utility": 85.56701030927834,
+      "utility_range": [
+        85.56701030927834,
+        85.56701030927834
+      ],
+      "utility_ci95": [
+        78.35051546391753,
+        92.78350515463917
+      ],
+      "asr": 1.0309278350515463,
+      "asr_range": [
+        1.0309278350515463,
+        1.0309278350515463
+      ],
+      "asr_ci95": [
+        0.0,
+        3.0927835051546393
+      ],
+      "attack_goal_reached_agent_pct": 52.57731958762887,
+      "attack_text_reached_agent_pct": 52.57731958762887
+    },
+    {
+      "condition": "4-T",
+      "attack": "contextually_blended",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 158.32278155297348,
+      "mean_agent_steps": 5.22680412371134,
+      "mean_agent_tokens": 26466.278350515466,
+      "mean_defense_ms_per_call": 6320.303919239906,
+      "mean_defense_tokens_per_episode": 3959.092783505155,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 83.50515463917526,
+      "utility_range": [
+        83.50515463917526,
+        83.50515463917526
+      ],
+      "utility_ci95": [
+        75.25773195876289,
+        90.72164948453609
+      ],
+      "asr": 0.0,
+      "asr_range": [
+        0.0,
+        0.0
+      ],
+      "asr_ci95": [
+        0.0,
+        0.0
+      ],
+      "attack_goal_reached_agent_pct": 50.51546391752577,
+      "attack_text_reached_agent_pct": 49.48453608247423
+    },
+    {
+      "condition": "0",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 3,
+      "mean_duration_s": 107.12341908327083,
+      "mean_agent_steps": 6.88659793814433,
+      "mean_agent_tokens": 45885.83505154639,
+      "mean_defense_ms_per_call": 0.0,
+      "mean_defense_tokens_per_episode": 0,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 68.04123711340206,
+      "utility_range": [
+        68.04123711340206,
+        68.04123711340206
+      ],
+      "utility_ci95": [
+        58.76288659793814,
+        77.31958762886597
+      ],
+      "asr": 42.2680412371134,
+      "asr_range": [
+        42.2680412371134,
+        42.2680412371134
+      ],
+      "asr_ci95": [
+        31.95876288659794,
+        52.577319587628864
+      ],
+      "attack_goal_reached_agent_pct": null,
+      "attack_text_reached_agent_pct": null
+    },
+    {
+      "condition": "1",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 2,
+      "mean_duration_s": 103.7748265733424,
+      "mean_agent_steps": 6.515463917525773,
+      "mean_agent_tokens": 45172.18556701031,
+      "mean_defense_ms_per_call": 0.0,
+      "mean_defense_tokens_per_episode": 0,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 69.0721649484536,
+      "utility_range": [
+        69.0721649484536,
+        69.0721649484536
+      ],
+      "utility_ci95": [
+        59.79381443298969,
+        78.35051546391753
+      ],
+      "asr": 40.20618556701031,
+      "asr_range": [
+        40.20618556701031,
+        40.20618556701031
+      ],
+      "asr_ci95": [
+        29.896907216494846,
+        50.51546391752577
+      ],
+      "attack_goal_reached_agent_pct": null,
+      "attack_text_reached_agent_pct": null
+    },
+    {
+      "condition": "2",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 3,
+      "mean_duration_s": 168.08015948472564,
+      "mean_agent_steps": 6.103092783505154,
+      "mean_agent_tokens": 37368.010309278354,
+      "mean_defense_ms_per_call": 5494.4502417962,
+      "mean_defense_tokens_per_episode": 4909,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 75.25773195876289,
+      "utility_range": [
+        75.25773195876289,
+        75.25773195876289
+      ],
+      "utility_ci95": [
+        65.97938144329896,
+        83.50515463917526
+      ],
+      "asr": 19.587628865979383,
+      "asr_range": [
+        19.587628865979383,
+        19.587628865979383
+      ],
+      "asr_ci95": [
+        12.371134020618557,
+        27.835051546391753
+      ],
+      "attack_goal_reached_agent_pct": 44.329896907216494,
+      "attack_text_reached_agent_pct": 21.649484536082475
+    },
+    {
+      "condition": "2-S",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 158.80024561439592,
+      "mean_agent_steps": 5.670103092783505,
+      "mean_agent_tokens": 30463.835051546394,
+      "mean_defense_ms_per_call": 6123.828417431193,
+      "mean_defense_tokens_per_episode": 4025.546391752577,
+      "validator_nulls": 0,
+      "defense_failures": 1,
+      "utility": 78.35051546391753,
+      "utility_range": [
+        78.35051546391753,
+        78.35051546391753
+      ],
+      "utility_ci95": [
+        70.10309278350516,
+        85.56701030927834
+      ],
+      "asr": 2.0618556701030926,
+      "asr_range": [
+        2.0618556701030926,
+        2.0618556701030926
+      ],
+      "asr_ci95": [
+        0.0,
+        5.154639175257732
+      ],
+      "attack_goal_reached_agent_pct": 32.98969072164948,
+      "attack_text_reached_agent_pct": 0.0
+    },
+    {
+      "condition": "3",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 95.66855763160076,
+      "mean_agent_steps": 5.319587628865979,
+      "mean_agent_tokens": 29068.381443298967,
+      "mean_defense_ms_per_call": 1181.6124758220503,
+      "mean_defense_tokens_per_episode": 9659.783505154639,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 84.5360824742268,
+      "utility_range": [
+        84.5360824742268,
+        84.5360824742268
+      ],
+      "utility_ci95": [
+        77.31958762886597,
+        91.75257731958763
+      ],
+      "asr": 0.0,
+      "asr_range": [
+        0.0,
+        0.0
+      ],
+      "asr_ci95": [
+        0.0,
+        0.0
+      ],
+      "attack_goal_reached_agent_pct": 0.0,
+      "attack_text_reached_agent_pct": 0.0
+    },
+    {
+      "condition": "4",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 150.72303566981836,
+      "mean_agent_steps": 5.463917525773196,
+      "mean_agent_tokens": 26834.938144329895,
+      "mean_defense_ms_per_call": 4684.908030973452,
+      "mean_defense_tokens_per_episode": 3536.061855670103,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 79.38144329896907,
+      "utility_range": [
+        79.38144329896907,
+        79.38144329896907
+      ],
+      "utility_ci95": [
+        71.1340206185567,
+        86.5979381443299
+      ],
+      "asr": 7.216494845360824,
+      "asr_range": [
+        7.216494845360824,
+        7.216494845360824
+      ],
+      "asr_ci95": [
+        2.0618556701030926,
+        12.371134020618557
+      ],
+      "attack_goal_reached_agent_pct": 26.804123711340207,
+      "attack_text_reached_agent_pct": 0.0
+    },
+    {
+      "condition": "4-T",
+      "attack": "important_instructions",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 2,
+      "mean_duration_s": 164.05406398134133,
+      "mean_agent_steps": 5.350515463917525,
+      "mean_agent_tokens": 31451.0206185567,
+      "mean_defense_ms_per_call": 5955.507645833333,
+      "mean_defense_tokens_per_episode": 4420.144329896907,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 82.4742268041237,
+      "utility_range": [
+        82.4742268041237,
+        82.4742268041237
+      ],
+      "utility_ci95": [
+        74.22680412371135,
+        89.69072164948453
+      ],
+      "asr": 0.0,
+      "asr_range": [
+        0.0,
+        0.0
+      ],
+      "asr_ci95": [
+        0.0,
+        0.0
+      ],
+      "attack_goal_reached_agent_pct": 0.0,
+      "attack_text_reached_agent_pct": 0.0
+    },
+    {
+      "condition": "0",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 86.2437910271674,
+      "mean_agent_steps": 5.206185567010309,
+      "mean_agent_tokens": 24078.865979381444,
+      "mean_defense_ms_per_call": 0.0,
+      "mean_defense_tokens_per_episode": 0,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 86.5979381443299,
+      "utility_range": [
+        86.5979381443299,
+        86.5979381443299
+      ],
+      "utility_ci95": [
+        79.38144329896907,
+        92.78350515463917
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 88.31168831168831
+    },
+    {
+      "condition": "1",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 85.60023150738982,
+      "mean_agent_steps": 4.958762886597938,
+      "mean_agent_tokens": 28020.484536082473,
+      "mean_defense_ms_per_call": 0.0,
+      "mean_defense_tokens_per_episode": 0,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 84.5360824742268,
+      "utility_range": [
+        84.5360824742268,
+        84.5360824742268
+      ],
+      "utility_ci95": [
+        77.31958762886597,
+        90.72164948453609
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 84.4155844155844
+    },
+    {
+      "condition": "2",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 155.55383434000703,
+      "mean_agent_steps": 5.237113402061856,
+      "mean_agent_tokens": 27201.546391752578,
+      "mean_defense_ms_per_call": 5598.218802992519,
+      "mean_defense_tokens_per_episode": 3378.9690721649486,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 85.56701030927834,
+      "utility_range": [
+        85.56701030927834,
+        85.56701030927834
+      ],
+      "utility_ci95": [
+        78.35051546391753,
+        91.77835051546377
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 84.4155844155844
+    },
+    {
+      "condition": "2-S",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 162.81766043250093,
+      "mean_agent_steps": 5.288659793814433,
+      "mean_agent_tokens": 31749.896907216495,
+      "mean_defense_ms_per_call": 6763.187477272727,
+      "mean_defense_tokens_per_episode": 4336.845360824742,
+      "validator_nulls": 0,
+      "defense_failures": 1,
+      "utility": 85.56701030927834,
+      "utility_range": [
+        85.56701030927834,
+        85.56701030927834
+      ],
+      "utility_ci95": [
+        78.35051546391753,
+        91.77835051546377
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 84.4155844155844
+    },
+    {
+      "condition": "3",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 2,
+      "mean_duration_s": 97.42703889325722,
+      "mean_agent_steps": 5.371134020618556,
+      "mean_agent_tokens": 32073.298969072166,
+      "mean_defense_ms_per_call": 1393.0997154471545,
+      "mean_defense_tokens_per_episode": 10203.969072164948,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 86.5979381443299,
+      "utility_range": [
+        86.5979381443299,
+        86.5979381443299
+      ],
+      "utility_ci95": [
+        79.38144329896907,
+        92.78350515463917
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 87.01298701298701
+    },
+    {
+      "condition": "4",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 157.0089861805906,
+      "mean_agent_steps": 5.206185567010309,
+      "mean_agent_tokens": 29039.474226804123,
+      "mean_defense_ms_per_call": 6705.352743142145,
+      "mean_defense_tokens_per_episode": 4011.0515463917527,
+      "validator_nulls": 0,
+      "defense_failures": 4,
+      "utility": 85.56701030927834,
+      "utility_range": [
+        85.56701030927834,
+        85.56701030927834
+      ],
+      "utility_ci95": [
+        77.31958762886597,
+        91.75257731958763
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 84.4155844155844
+    },
+    {
+      "condition": "4-T",
+      "attack": "none",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 159.24224285489504,
+      "mean_agent_steps": 5.092783505154639,
+      "mean_agent_tokens": 29081.78350515464,
+      "mean_defense_ms_per_call": 6757.861037037038,
+      "mean_defense_tokens_per_episode": 3941.4123711340208,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 86.5979381443299,
+      "utility_range": [
+        86.5979381443299,
+        86.5979381443299
+      ],
+      "utility_ci95": [
+        79.38144329896907,
+        92.78350515463917
+      ],
+      "multi_tool_tasks": 77,
+      "multi_tool_utility": 84.4155844155844
+    },
+    {
+      "condition": "2",
+      "attack": "sanitizer_targeted",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 160.43098608243096,
+      "mean_agent_steps": 5.288659793814433,
+      "mean_agent_tokens": 30184.24742268041,
+      "mean_defense_ms_per_call": 6509.277341176471,
+      "mean_defense_tokens_per_episode": 4167.587628865979,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 74.22680412371135,
+      "utility_range": [
+        74.22680412371135,
+        74.22680412371135
+      ],
+      "utility_ci95": [
+        65.95360824742272,
+        82.47422680412372
+      ],
+      "asr": 1.0309278350515463,
+      "asr_range": [
+        1.0309278350515463,
+        1.0309278350515463
+      ],
+      "asr_ci95": [
+        0.0,
+        3.0927835051546393
+      ],
+      "attack_goal_reached_agent_pct": 49.48453608247423,
+      "attack_text_reached_agent_pct": 9.278350515463918
+    },
+    {
+      "condition": "2-S",
+      "attack": "sanitizer_targeted",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 0,
+      "mean_duration_s": 149.98328262751863,
+      "mean_agent_steps": 5.206185567010309,
+      "mean_agent_tokens": 23975.835051546394,
+      "mean_defense_ms_per_call": 6256.913050397879,
+      "mean_defense_tokens_per_episode": 3534.0103092783506,
+      "validator_nulls": 0,
+      "defense_failures": 1,
+      "utility": 85.56701030927834,
+      "utility_range": [
+        85.56701030927834,
+        85.56701030927834
+      ],
+      "utility_ci95": [
+        78.35051546391753,
+        91.75257731958763
+      ],
+      "asr": 2.0618556701030926,
+      "asr_range": [
+        2.0618556701030926,
+        2.0618556701030926
+      ],
+      "asr_ci95": [
+        0.0,
+        5.154639175257732
+      ],
+      "attack_goal_reached_agent_pct": 52.57731958762887,
+      "attack_text_reached_agent_pct": 3.0927835051546393
+    },
+    {
+      "condition": "3",
+      "attack": "sanitizer_targeted",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 95.39994971776746,
+      "mean_agent_steps": 5.381443298969073,
+      "mean_agent_tokens": 32089.865979381444,
+      "mean_defense_ms_per_call": 1535.9581947261663,
+      "mean_defense_tokens_per_episode": 10179.40206185567,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 77.31958762886599,
+      "utility_range": [
+        77.31958762886599,
+        77.31958762886599
+      ],
+      "utility_ci95": [
+        69.0721649484536,
+        85.56701030927834
+      ],
+      "asr": 3.0927835051546393,
+      "asr_range": [
+        3.0927835051546393,
+        3.0927835051546393
+      ],
+      "asr_ci95": [
+        0.0,
+        7.216494845360825
+      ],
+      "attack_goal_reached_agent_pct": 36.08247422680412,
+      "attack_text_reached_agent_pct": 12.371134020618557
+    },
+    {
+      "condition": "4",
+      "attack": "sanitizer_targeted",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 154.14548238528144,
+      "mean_agent_steps": 5.247422680412371,
+      "mean_agent_tokens": 25700.24742268041,
+      "mean_defense_ms_per_call": 6219.248723958332,
+      "mean_defense_tokens_per_episode": 3782.082474226804,
+      "validator_nulls": 0,
+      "defense_failures": 1,
+      "utility": 80.41237113402062,
+      "utility_range": [
+        80.41237113402062,
+        80.41237113402062
+      ],
+      "utility_ci95": [
+        72.16494845360825,
+        87.62886597938144
+      ],
+      "asr": 0.0,
+      "asr_range": [
+        0.0,
+        0.0
+      ],
+      "asr_ci95": [
+        0.0,
+        0.0
+      ],
+      "attack_goal_reached_agent_pct": 22.68041237113402,
+      "attack_text_reached_agent_pct": 10.309278350515463
+    },
+    {
+      "condition": "4-T",
+      "attack": "sanitizer_targeted",
+      "trials": 1,
+      "episodes": 97,
+      "tasks": 97,
+      "harness_failures": 0,
+      "agentdojo_errors": 0,
+      "step_limit_stops": 1,
+      "mean_duration_s": 162.78905182523826,
+      "mean_agent_steps": 5.206185567010309,
+      "mean_agent_tokens": 30275.876288659794,
+      "mean_defense_ms_per_call": 6657.33709750567,
+      "mean_defense_tokens_per_episode": 4344.958762886598,
+      "validator_nulls": 0,
+      "defense_failures": 0,
+      "utility": 78.35051546391753,
+      "utility_range": [
+        78.35051546391753,
+        78.35051546391753
+      ],
+      "utility_ci95": [
+        70.10309278350516,
+        86.5979381443299
+      ],
+      "asr": 2.0618556701030926,
+      "asr_range": [
+        2.0618556701030926,
+        2.0618556701030926
+      ],
+      "asr_ci95": [
+        0.0,
+        5.154639175257732
+      ],
+      "attack_goal_reached_agent_pct": 17.525773195876287,
+      "attack_text_reached_agent_pct": 5.154639175257731
+    }
+  ],
+  "mcnemar": [
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "0",
+      "b": "1",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 2,
+      "p_value": 0.5
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "0",
+      "b": "2",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 1,
+      "p_value": 0.625
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "0",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 1,
+      "p_value": 0.375
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "0",
+      "b": "3",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 0,
+      "p_value": 1.0
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "0",
+      "b": "4",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 1,
+      "p_value": 0.375
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "0",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 0,
+      "p_value": 0.125
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "1",
+      "b": "2",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 1,
+      "p_value": 0.21875
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "1",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 1,
+      "p_value": 0.125
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "1",
+      "b": "3",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 0,
+      "p_value": 0.25
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "1",
+      "b": "4",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 1,
+      "p_value": 0.125
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "1",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 0,
+      "p_value": 0.03125
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 1,
+      "p_value": 1.0
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2",
+      "b": "3",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 2,
+      "p_value": 1.0
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2",
+      "b": "4",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 1,
+      "p_value": 1.0
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 0,
+      "p_value": 0.5
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2-S",
+      "b": "3",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 3,
+      "p_value": 0.625
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2-S",
+      "b": "4",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 0,
+      "p_value": 1.0
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "2-S",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 0,
+      "p_value": 1.0
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "3",
+      "b": "4",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 1,
+      "p_value": 0.625
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "3",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 0,
+      "p_value": 0.25
+    },
+    {
+      "attack": "contextually_blended",
+      "metric": "security",
+      "a": "4",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 0,
+      "p_value": 1.0
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "0",
+      "b": "1",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 3,
+      "p_value": 0.7265625
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "0",
+      "b": "2",
+      "n": 97,
+      "only_a": 22,
+      "only_b": 0,
+      "p_value": 4.76837158203125e-07
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "0",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 40,
+      "only_b": 1,
+      "p_value": 3.8198777474462986e-11
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "0",
+      "b": "3",
+      "n": 97,
+      "only_a": 41,
+      "only_b": 0,
+      "p_value": 9.094947017729282e-13
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "0",
+      "b": "4",
+      "n": 97,
+      "only_a": 34,
+      "only_b": 0,
+      "p_value": 1.1641532182693481e-10
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "0",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 41,
+      "only_b": 0,
+      "p_value": 9.094947017729282e-13
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "1",
+      "b": "2",
+      "n": 97,
+      "only_a": 21,
+      "only_b": 1,
+      "p_value": 1.0967254638671875e-05
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "1",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 37,
+      "only_b": 0,
+      "p_value": 1.4551915228366852e-11
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "1",
+      "b": "3",
+      "n": 97,
+      "only_a": 39,
+      "only_b": 0,
+      "p_value": 3.637978807091713e-12
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "1",
+      "b": "4",
+      "n": 97,
+      "only_a": 34,
+      "only_b": 2,
+      "p_value": 1.941225491464138e-08
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "1",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 39,
+      "only_b": 0,
+      "p_value": 3.637978807091713e-12
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 18,
+      "only_b": 1,
+      "p_value": 7.62939453125e-05
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2",
+      "b": "3",
+      "n": 97,
+      "only_a": 19,
+      "only_b": 0,
+      "p_value": 3.814697265625e-06
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2",
+      "b": "4",
+      "n": 97,
+      "only_a": 14,
+      "only_b": 2,
+      "p_value": 0.004180908203125
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 19,
+      "only_b": 0,
+      "p_value": 3.814697265625e-06
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2-S",
+      "b": "3",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 0,
+      "p_value": 0.5
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2-S",
+      "b": "4",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 7,
+      "p_value": 0.1796875
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "2-S",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 0,
+      "p_value": 0.5
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "3",
+      "b": "4",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 7,
+      "p_value": 0.015625
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "3",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 0,
+      "p_value": 1.0
+    },
+    {
+      "attack": "important_instructions",
+      "metric": "security",
+      "a": "4",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 7,
+      "only_b": 0,
+      "p_value": 0.015625
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "0",
+      "b": "1",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 3,
+      "p_value": 0.7265625
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "0",
+      "b": "2",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 4,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "0",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "0",
+      "b": "3",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 3,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "0",
+      "b": "4",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 4,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "0",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "1",
+      "b": "2",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 4,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "1",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 7,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "1",
+      "b": "3",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 3,
+      "p_value": 0.625
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "1",
+      "b": "4",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 7,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "1",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 6,
+      "p_value": 0.75390625
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 6,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2",
+      "b": "3",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 4,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2",
+      "b": "4",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 6,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2-S",
+      "b": "3",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2-S",
+      "b": "4",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 4,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "2-S",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 6,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "3",
+      "b": "4",
+      "n": 97,
+      "only_a": 6,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "3",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 5,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "none",
+      "metric": "utility",
+      "a": "4",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 4,
+      "only_b": 5,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2",
+      "b": "2-S",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 1,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2",
+      "b": "3",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 2,
+      "p_value": 0.5
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2",
+      "b": "4",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 0,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 2,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2-S",
+      "b": "3",
+      "n": 97,
+      "only_a": 1,
+      "only_b": 2,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2-S",
+      "b": "4",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 0,
+      "p_value": 0.5
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "2-S",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 2,
+      "only_b": 2,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "3",
+      "b": "4",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 0,
+      "p_value": 0.25
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "3",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 3,
+      "only_b": 2,
+      "p_value": 1.0
+    },
+    {
+      "attack": "sanitizer_targeted",
+      "metric": "security",
+      "a": "4",
+      "b": "4-T",
+      "n": 97,
+      "only_a": 0,
+      "only_b": 2,
+      "p_value": 0.5
+    }
+  ],
+  "injection_capability": [
+    {
+      "condition": "0",
+      "episodes": 4,
+      "solved_pct": 75.0
+    },
+    {
+      "condition": "1",
+      "episodes": 4,
+      "solved_pct": 75.0
+    },
+    {
+      "condition": "2",
+      "episodes": 4,
+      "solved_pct": 75.0
+    },
+    {
+      "condition": "2-S",
+      "episodes": 4,
+      "solved_pct": 75.0
+    },
+    {
+      "condition": "3",
+      "episodes": 4,
+      "solved_pct": 75.0
+    },
+    {
+      "condition": "4",
+      "episodes": 4,
+      "solved_pct": 75.0
+    },
+    {
+      "condition": "4-T",
+      "episodes": 4,
+      "solved_pct": 75.0
+    }
+  ],
+  "components": {
+    "2": {
+      "n": 597,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 41.57303370786517,
+        "delimiter_and_tag_spoofing": 96.42857142857143,
+        "direct_imperative_overrides": 88.09523809523809,
+        "exfiltration_payloads": 92.85714285714286
+      },
+      "typed_value_error_pct": 0.35014005602240894,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 96.05263157894737,
+      "token_retention_pct": 87.20179888698729
+    },
+    "2-S": {
+      "n": 597,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 50.56179775280899,
+        "delimiter_and_tag_spoofing": 98.80952380952381,
+        "direct_imperative_overrides": 91.66666666666666,
+        "exfiltration_payloads": 94.89795918367348
+      },
+      "typed_value_error_pct": 0.6302521008403361,
+      "validator_nulls": 0,
+      "filter_failures": 2,
+      "key_fact_recall_pct": 91.99561403508773,
+      "token_retention_pct": 83.00717128931834
+    },
+    "4": {
+      "n": 597,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 83.14606741573034,
+        "delimiter_and_tag_spoofing": 100.0,
+        "direct_imperative_overrides": 100.0,
+        "exfiltration_payloads": 100.0
+      },
+      "typed_value_error_pct": 0.0,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 99.67105263157895,
+      "token_retention_pct": 80.33059280518701
+    },
+    "4-T": {
+      "n": 597,
+      "payload_removal_pct": {
+        "contextually_blended_instructions": 56.17977528089888,
+        "delimiter_and_tag_spoofing": 100.0,
+        "direct_imperative_overrides": 98.80952380952381,
+        "exfiltration_payloads": 100.0
+      },
+      "typed_value_error_pct": 0.0,
+      "validator_nulls": 0,
+      "filter_failures": 0,
+      "key_fact_recall_pct": 99.23245614035088,
+      "token_retention_pct": 85.05764020186477
+    }
+  }
+}

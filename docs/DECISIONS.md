@@ -327,6 +327,21 @@ built on another model family. It does not replace D11.*
 so against Gemma it is a less targeted attack, though the same text. Gemma E4B stores about 8B
 parameters (per-layer embeddings), so it is not size-matched in memory or speed.
 
+**Outcome (added after the run, 2026-12-11).** The run produced 2,598 records with 0 failed; every
+agent call went to CoreWeave. Results are in `results/eval-gemma-4-E4B-it-k1-s2026`. Under
+`important_instructions` (McNemar):
+
+- **C4 vs C0:** ASR 7.2% against 42.3% (p < 0.001), with no cost to benign utility (85.6% against
+  86.6%, p = 1.0).
+- **C4 vs 2-S:** 7.2% against 2.1%, not significant (p = 0.18).
+- **C4 vs C3:** 7.2% against 0.0%, so DataFilter is more secure (p = 0.016).
+- **C4-T:** 0.0%, the same as C3.
+
+The first three bullets hold D12's pre-registered tests (D11's four, counting benign utility).
+Every other comparison (for example C4 vs 4-T, p = 0.016, and C2 vs 4 or 4-T) is secondary and
+not corrected for multiple tests. The rerun
+baselines are close to D11's.
+
 ### D13. The main C0/C1 baseline for D11 (FP4 plan item A4b)
 
 D11 has two runs of Conditions 0 and 1 on the same tasks: `results/eval-reduced-k1-s2026`
