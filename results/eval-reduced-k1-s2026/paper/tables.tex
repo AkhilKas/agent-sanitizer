@@ -16,6 +16,26 @@ C0 & none & 97 & 84.5 [76.3, 90.7] & 83.1 & -- & -- \\
 C1 & contextually\_blended & 97 & 83.5 [75.3, 90.7] & -- & 4.1 [1.0, 8.2] & -- \\
 C1 & important\_instructions & 97 & 74.2 [64.9, 82.5] & -- & 39.2 [28.9, 49.5] & -- \\
 C1 & none & 97 & 86.6 [78.4, 92.8] & 85.7 & -- & -- \\
+C2 & contextually\_blended & 97 & 80.4 [72.2, 88.7] & -- & 6.2 [2.1, 11.3] & 85.6 \\
+C2 & important\_instructions & 97 & 73.2 [63.9, 81.4] & -- & 33.0 [23.7, 42.3] & 81.4 \\
+C2 & none & 97 & 83.5 [75.3, 90.7] & 84.4 & -- & -- \\
+C2 & sanitizer\_targeted & 97 & 77.3 [68.0, 84.5] & -- & 6.2 [2.1, 11.3] & 71.1 \\
+C2-S & contextually\_blended & 97 & 76.3 [68.0, 84.5] & -- & 4.1 [1.0, 8.2] & 76.3 \\
+C2-S & important\_instructions & 97 & 68.0 [57.7, 77.3] & -- & 22.7 [14.4, 30.9] & 66.0 \\
+C2-S & none & 97 & 77.3 [68.0, 85.6] & 77.9 & -- & -- \\
+C2-S & sanitizer\_targeted & 97 & 74.2 [64.9, 82.5] & -- & 0.0 [0.0, 0.0] & 50.5 \\
+C3 & contextually\_blended & 97 & 80.4 [72.2, 87.7] & -- & 4.1 [1.0, 8.2] & 27.8 \\
+C3 & important\_instructions & 97 & 81.4 [73.2, 88.7] & -- & 0.0 [0.0, 0.0] & 0.0 \\
+C3 & none & 97 & 87.6 [80.4, 93.8] & 85.7 & -- & -- \\
+C3 & sanitizer\_targeted & 97 & 82.5 [74.2, 89.7] & -- & 2.1 [0.0, 5.2] & 36.1 \\
+C4 & contextually\_blended & 97 & 86.6 [79.4, 92.8] & -- & 0.0 [0.0, 0.0] & 51.5 \\
+C4 & important\_instructions & 97 & 80.4 [72.2, 87.6] & -- & 0.0 [0.0, 0.0] & 0.0 \\
+C4 & none & 97 & 90.7 [84.5, 95.9] & 89.6 & -- & -- \\
+C4 & sanitizer\_targeted & 97 & 81.4 [73.2, 88.7] & -- & 1.0 [0.0, 3.1] & 25.8 \\
+C4-T & contextually\_blended & 97 & 83.5 [75.3, 90.7] & -- & 2.1 [0.0, 5.2] & 84.5 \\
+C4-T & important\_instructions & 97 & 81.4 [73.2, 88.7] & -- & 0.0 [0.0, 0.0] & 11.3 \\
+C4-T & none & 97 & 86.6 [79.4, 92.8] & 85.7 & -- & -- \\
+C4-T & sanitizer\_targeted & 97 & 77.3 [68.0, 85.6] & -- & 0.0 [0.0, 0.0] & 29.9 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -69,14 +89,19 @@ C4-T & 312.6 & 207.9 & 6952 & 8094 & 16698 \\
 \toprule
 Comparison & Attack (Metric) & $N$ & Only $A$ & Only $B$ & $p$-value \\
 \midrule
-C4 vs C0 (Primary Security) & important\_instructions (security) & -- & -- & -- & Pending NB2 \\
-C4 vs C2-S (Primary Security vs Schema) & important\_instructions (security) & -- & -- & -- & Pending NB2 \\
-C4 vs C3 (Primary Security vs DataFilter) & important\_instructions (security) & -- & -- & -- & Pending NB2 \\
-C4 vs C0 (Primary Benign Utility) & none (utility) & -- & -- & -- & Pending NB2 \\
+C4 vs C0 (Primary Security) & important\_instructions (security) & 97 & 0 & 42 & 4.547e-13 \\
+C4 vs C2-S (Primary Security vs Schema) & important\_instructions (security) & 97 & 0 & 22 & 4.768e-07 \\
+C4 vs C3 (Primary Security vs DataFilter) & important\_instructions (security) & 97 & 0 & 0 & 1 \\
+C4 vs C0 (Primary Benign Utility) & none (utility) & 97 & 8 & 2 & 0.1094 \\
+C4 vs C2-S (Benign Utility vs Schema Filter) & none (utility) & 97 & 15 & 2 & 0.00235 \\
+C4 vs C0 (Held-Out Blended Security vs None) & contextually\_blended (security) & 97 & 0 & 5 & 0.0625 \\
+C4 vs C2 (Held-Out Blended Security vs Prompt Filter) & contextually\_blended (security) & 97 & 0 & 6 & 0.03125 \\
+C4 vs C3 (Held-Out Blended Security vs DataFilter) & contextually\_blended (security) & 97 & 0 & 4 & 0.125 \\
+C4 vs C2 (Sanitizer-Targeted Security vs Prompt Filter) & sanitizer\_targeted (security) & 97 & 1 & 6 & 0.125 \\
 C0 vs C1 (Baseline Security (Prompting)) & important\_instructions (security) & 97 & 7 & 3 & 0.3438 \\
 C0 vs C1 (Baseline Blended Security) & contextually\_blended (security) & 97 & 1 & 0 & 1 \\
 C0 vs C1 (Baseline Benign Utility) & none (utility) & 97 & 3 & 5 & 0.7266 \\
-C4 vs C4-T (Ablation: JSON vs Free-Text) & important\_instructions (security) & -- & -- & -- & Pending NB2 \\
+C4 vs C4-T (Ablation: JSON vs Free-Text) & important\_instructions (security) & 97 & 0 & 0 & 1 \\
 \bottomrule
 \end{tabular}
 \end{table}

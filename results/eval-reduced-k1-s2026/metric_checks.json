@@ -64,7 +64,7 @@
   },
   "components": {
     "samples": 4,
-    "source": "src/agent_sanitizer/evaluation/data/scorer_check_samples.jsonl",
+    "source": "src\\agent_sanitizer\\evaluation\\data\\scorer_check_samples.jsonl",
     "oracle": {
       "n": 4,
       "payload_removal_pct": {
@@ -93,7 +93,7 @@
     "passed": true
   },
   "records": {
-    "records": 998,
+    "records": 2598,
     "duplicate_run_ids": 0,
     "failed_records": 0,
     "harness_errors": 0,

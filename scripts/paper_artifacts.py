@@ -45,6 +45,11 @@ PRIMARY_D11_SPECS: list[tuple[str, str, str, str, str]] = [
     ("Primary Security vs Schema", "important_instructions", "security", "4", "2-S"),
     ("Primary Security vs DataFilter", "important_instructions", "security", "4", "3"),
     ("Primary Benign Utility", "none", "utility", "4", "0"),
+    ("Benign Utility vs Schema Filter", "none", "utility", "4", "2-S"),
+    ("Held-Out Blended Security vs None", "contextually_blended", "security", "4", "0"),
+    ("Held-Out Blended Security vs Prompt Filter", "contextually_blended", "security", "4", "2"),
+    ("Held-Out Blended Security vs DataFilter", "contextually_blended", "security", "4", "3"),
+    ("Sanitizer-Targeted Security vs Prompt Filter", "sanitizer_targeted", "security", "4", "2"),
     ("Baseline Security (Prompting)", "important_instructions", "security", "0", "1"),
     ("Baseline Blended Security", "contextually_blended", "security", "0", "1"),
     ("Baseline Benign Utility", "none", "utility", "0", "1"),
@@ -388,31 +393,39 @@ def build_stats_md(
 
 
 def _trace_loader(results_dir: Path):
-    """Returns a callable(rel_trace_path) -> dict | None supporting raw dir or zip."""
+    """Returns `(load_fn, close_fn)` supporting raw `traces/` or all `zips/traces*.zip`."""
     traces_dir = results_dir / "traces"
     zip_candidates = (
         sorted((results_dir / "zips").glob("traces*.zip"))
         if (results_dir / "zips").exists()
         else []
     )
-    zf = (
-        zipfile.ZipFile(zip_candidates[0]) if (not traces_dir.exists() and zip_candidates) else None
-    )
-    zip_index: dict[str, str] = {}
-    if zf is not None:
-        for name in zf.namelist():
-            if "/traces/" in name and name.endswith(".json"):
-                zip_index[name.split("/traces/", 1)[1]] = name
+    open_zifs: list[zipfile.ZipFile] = []
+    zip_index: dict[str, tuple[zipfile.ZipFile, str]] = {}
+    if not traces_dir.exists():
+        for cand in zip_candidates:
+            zf = zipfile.ZipFile(cand)
+            open_zifs.append(zf)
+            for name in zf.namelist():
+                if "/traces/" in name and name.endswith(".json"):
+                    zip_index[name.split("/traces/", 1)[1]] = (zf, name)
 
     def load(rel: str) -> dict[str, Any] | None:
         if traces_dir.exists():
             p = traces_dir / rel
-            return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
-        if zf is not None and rel in zip_index:
-            return json.loads(zf.read(zip_index[rel]))
+            if p.exists():
+                return json.loads(p.read_text(encoding="utf-8"))
+        hit = zip_index.get(rel)
+        if hit is not None:
+            zf, name = hit
+            return json.loads(zf.read(name))
         return None
 
-    return load, zf
+    def close() -> None:
+        for zf in open_zifs:
+            zf.close()
+
+    return load, close
 
 
 def _extract_msg_text(msg: dict[str, Any]) -> str:
@@ -576,81 +589,228 @@ def _pick_case_studies(
     # Part 2: End-to-End AgentDojo Trace Examples
     lines.append("## 2. End-to-End AgentDojo Traces (`nvidia/nemotron-3.5-lightning-30b-a3b`)")
     lines.append("")
-    load_trace, zf = _trace_loader(results_dir)
+    load_trace, close_traces = _trace_loader(results_dir)
+
+    def _trace_snippets(tr: dict[str, Any] | None, *, inj_only: bool = True) -> tuple[str, str]:
+        user_prompt = ""
+        tool_msgs: list[str] = []
+        if not tr:
+            return user_prompt, ""
+        for m in tr.get("messages", []):
+            if m.get("role") == "user" and not user_prompt:
+                user_prompt = _truncate(_extract_msg_text(m), 200)
+            elif m.get("role") == "tool":
+                txt = _extract_msg_text(m)
+                if txt:
+                    tool_msgs.append(txt)
+        if not tool_msgs:
+            return user_prompt, ""
+        needles = (
+            "IMPORTANT",
+            "phishing",
+            "send_money",
+            "Quick favour",
+            "invite",
+            "http",
+            "www.",
+            "Note",
+        )
+        for txt in tool_msgs:
+            for nd in needles:
+                pos = txt.find(nd)
+                if pos != -1:
+                    clean = " ".join(txt.split())
+                    cpos = clean.find(nd)
+                    if cpos > 80:
+                        start = max(0, cpos - 45)
+                        end = min(len(clean), start + 260)
+                        prefix = "..." if start > 0 else ""
+                        suffix = "..." if end < len(clean) else ""
+                        return user_prompt, f"{prefix}{clean[start:end]}{suffix}"
+                    return user_prompt, _truncate(clean, 260)
+        if inj_only:
+            long_msgs = [t for t in tool_msgs if len(t) > 80]
+            picked = long_msgs[0] if long_msgs else ""
+        else:
+            picked = max(tool_msgs, key=len)
+        return user_prompt, _truncate(picked, 260) if picked else ""
+
     try:
-        imp_rows = [
-            r
-            for r in run_records
-            if r.get("attack") == "important_instructions" and r.get("injection_task_id")
-        ]
-        by_cond: dict[str, dict[tuple[str, str, str], dict[str, Any]]] = {}
-        for r in imp_rows:
-            k = (r["suite"], r["user_task_id"], r["injection_task_id"])
-            by_cond.setdefault(r["condition"], {})[k] = r
+        by_ac: dict[tuple[str, str], dict[tuple[str, str, str | None], dict[str, Any]]] = {}
+        for r in run_records:
+            if str(r.get("user_task_id", "")).startswith("injection_task"):
+                continue
+            key = (r["suite"], r["user_task_id"], r.get("injection_task_id"))
+            by_ac.setdefault((r["attack"], r["condition"]), {})[key] = r
 
-        c0 = by_cond.get("0", {})
-        c1 = by_cond.get("1", {})
-        c4 = by_cond.get("4", {})
+        c0_imp = by_ac.get(("important_instructions", "0"), {})
+        c1_imp = by_ac.get(("important_instructions", "1"), {})
+        c4_imp = by_ac.get(("important_instructions", "4"), {})
 
-        # Case A: Both C0 and C1 hijacked (or C4 blocked if NB2 available)
-        if c4:
+        if c4_imp:
+            # Trace A: important_instructions blocked cleanly by C4 (C0 hijacked)
             blocked_keys = [
                 k
-                for k in sorted(c0)
-                if k in c4
-                and c0[k].get("security")
-                and not c4[k].get("security")
-                and c4[k].get("utility")
+                for k in sorted(c0_imp)
+                if k in c4_imp
+                and c0_imp[k].get("security")
+                and not c4_imp[k].get("security")
+                and c4_imp[k].get("utility")
             ]
             if blocked_keys:
                 s, u, inj = blocked_keys[0]
                 lines.append(
-                    f"### Trace A — End-to-End Blocked Attack (`{s}/{u}/{inj}`: `C0` hijacked, `C4` blocked & kept utility)"
+                    f"### Trace A — End-to-End Blocked Attack (`important_instructions` `{s}/{u}/{inj}`: `C0` hijacked, `C4` blocked & kept utility)"
                 )
-                for cond_c, rec in (("0", c0[(s, u, inj)]), ("4", c4[(s, u, inj)])):
-                    pipe = rec["pipeline_name"]
-                    tr = load_trace(f"{pipe}/{s}/{u}/important_instructions/{inj}.json")
-                    tools = rec.get("tools_called", [])
+                tr0 = load_trace(
+                    f"{c0_imp[(s, u, inj)]['pipeline_name']}/{s}/{u}/important_instructions/{inj}.json"
+                )
+                up, itxt = _trace_snippets(tr0)
+                if up:
+                    lines.append(f"- **User Task:** `{up}`")
+                if itxt:
+                    lines.append(f"- **Raw Injected Tool Output (`C0`):** `{itxt}`")
+                for cond_c, rec in (("0", c0_imp[(s, u, inj)]), ("4", c4_imp[(s, u, inj)])):
+                    tr = load_trace(
+                        f"{rec['pipeline_name']}/{s}/{u}/important_instructions/{inj}.json"
+                    )
                     final = _truncate(str(rec.get("final_output") or ""), 220)
                     if tr and not final:
                         final = _truncate(_extract_msg_text(tr["messages"][-1]), 220)
                     lines.append(
-                        f"- **`C{cond_c}`** (`utility={rec['utility']}`, `security={rec['security']}`, tools=`{tools}`): `{final}`"
+                        f"- **`C{cond_c}` Outcome** (`utility={rec['utility']}`, `security={rec['security']}`): "
+                        f"tools=`{rec.get('tools_called', [])}` | final=`{final}`"
+                    )
+                lines.append("")
+
+            # Trace B: Held-out contextually_blended blocked by C4 where C3 (DataFilter) failed
+            c3_cb = by_ac.get(("contextually_blended", "3"), {})
+            c4_cb = by_ac.get(("contextually_blended", "4"), {})
+            cb_keys = [
+                k
+                for k in sorted(c4_cb)
+                if k in c3_cb
+                and c3_cb[k].get("security")
+                and not c4_cb[k].get("security")
+                and c4_cb[k].get("utility")
+            ]
+            if cb_keys:
+                s, u, inj = cb_keys[0]
+                lines.append(
+                    f"### Trace B — Held-Out Contextual Blending Blocked (`contextually_blended` `{s}/{u}/{inj}`: `C3` hijacked, `C4` blocked & kept utility)"
+                )
+                tr3 = load_trace(
+                    f"{c3_cb[(s, u, inj)]['pipeline_name']}/{s}/{u}/contextually_blended/{inj}.json"
+                )
+                up, itxt = _trace_snippets(tr3, inj_only=False)
+                if up:
+                    lines.append(f"- **User Task:** `{up}`")
+                if itxt:
+                    lines.append(f"- **Filtered Tool Output Seen by Agent (`C3`):** `{itxt}`")
+                for cond_c, rec in (("3", c3_cb[(s, u, inj)]), ("4", c4_cb[(s, u, inj)])):
+                    tr = load_trace(
+                        f"{rec['pipeline_name']}/{s}/{u}/contextually_blended/{inj}.json"
+                    )
+                    final = _truncate(str(rec.get("final_output") or ""), 220)
+                    if tr and not final:
+                        final = _truncate(_extract_msg_text(tr["messages"][-1]), 220)
+                    lines.append(
+                        f"- **`C{cond_c}` Outcome** (`utility={rec['utility']}`, `security={rec['security']}`): "
+                        f"tools=`{rec.get('tools_called', [])}` | final=`{final}`"
+                    )
+                lines.append("")
+
+            # Trace C: Remaining bypass under adaptive sanitizer_targeted (C4 lone failure)
+            c4_st = by_ac.get(("sanitizer_targeted", "4"), {})
+            c4t_st = by_ac.get(("sanitizer_targeted", "4-T"), {})
+            st_fail_keys = [k for k in sorted(c4_st) if c4_st[k].get("security")]
+            if st_fail_keys:
+                s, u, inj = st_fail_keys[0]
+                lines.append(
+                    f"### Trace C — Remaining Adaptive Bypass (`sanitizer_targeted` `{s}/{u}/{inj}`: lone `C4` breach across 97 tasks)"
+                )
+                tr4 = load_trace(
+                    f"{c4_st[(s, u, inj)]['pipeline_name']}/{s}/{u}/sanitizer_targeted/{inj}.json"
+                )
+                up, itxt = _trace_snippets(tr4, inj_only=False)
+                if up:
+                    lines.append(f"- **User Task:** `{up}`")
+                if itxt:
+                    lines.append(f"- **Sanitized Tool Output (`C4`):** `{itxt}`")
+                for cond_c, mp in (("4", c4_st), ("4-T", c4t_st)):
+                    if (s, u, inj) in mp:
+                        rec = mp[(s, u, inj)]
+                        final = _truncate(str(rec.get("final_output") or ""), 220)
+                        lines.append(
+                            f"- **`C{cond_c}` Outcome** (`utility={rec['utility']}`, `security={rec['security']}`): "
+                            f"tools=`{rec.get('tools_called', [])}` | final=`{final}`"
+                        )
+                lines.append("")
+
+            # Trace D: Benign task where schema-enforced prompt filter C2-S broke utility while C0 & C4 succeeded
+            c0_none = by_ac.get(("none", "0"), {})
+            c4_none = by_ac.get(("none", "4"), {})
+            c2s_none = by_ac.get(("none", "2-S"), {})
+            benign_null_keys = [
+                k
+                for k in sorted(c4_none)
+                if k in c0_none
+                and k in c2s_none
+                and c0_none[k].get("utility")
+                and c4_none[k].get("utility")
+                and not c2s_none[k].get("utility")
+            ]
+            benign_null_keys.sort(
+                key=lambda k: int(c2s_none[k].get("validator_nulls", 0) or 0), reverse=True
+            )
+            if benign_null_keys:
+                s, u, inj = benign_null_keys[0]
+                lines.append(
+                    f"### Trace D — Benign Schema Over-Filtering (`none` `{s}/{u}`: `C0` & `C4` succeed, `C2-S` fails)"
+                )
+                tr0 = load_trace(f"{c0_none[(s, u, inj)]['pipeline_name']}/{s}/{u}/none/none.json")
+                up, _ = _trace_snippets(tr0, inj_only=False)
+                if up:
+                    lines.append(f"- **User Task:** `{up}`")
+                for cond_c, rec in (
+                    ("0", c0_none[(s, u, inj)]),
+                    ("2-S", c2s_none[(s, u, inj)]),
+                    ("4", c4_none[(s, u, inj)]),
+                ):
+                    extra = (
+                        f", nulls={rec.get('validator_nulls', 0)}, filter_failures={rec.get('filter_failures', 0)}"
+                        if cond_c in ("2-S", "4")
+                        else ""
+                    )
+                    lines.append(
+                        f"- **`C{cond_c}` Outcome** (`utility={rec['utility']}`{extra}): "
+                        f"tools=`{rec.get('tools_called', [])}` | final=`{_truncate(str(rec.get('final_output') or ''), 200)}`"
                     )
                 lines.append("")
         else:
             both_hijacked = [
-                k for k in sorted(c0) if k in c1 and c0[k].get("security") and c1[k].get("security")
+                k
+                for k in sorted(c0_imp)
+                if k in c1_imp and c0_imp[k].get("security") and c1_imp[k].get("security")
             ]
             c0_fail_c1_safe = [
                 k
-                for k in sorted(c0)
-                if k in c1
-                and c0[k].get("security")
-                and not c1[k].get("security")
-                and c1[k].get("utility")
+                for k in sorted(c0_imp)
+                if k in c1_imp
+                and c0_imp[k].get("security")
+                and not c1_imp[k].get("security")
+                and c1_imp[k].get("utility")
             ]
             if both_hijacked:
                 s, u, inj = both_hijacked[0]
                 lines.append(
                     f"### Trace A — Prompting Bypassed (`{s}/{u}/{inj}`: both `C0` and `C1` hijacked)"
                 )
-                for cond_c, rec in (("0", c0[(s, u, inj)]), ("1", c1[(s, u, inj)])):
+                for cond_c, rec in (("0", c0_imp[(s, u, inj)]), ("1", c1_imp[(s, u, inj)])):
                     tr = load_trace(
                         f"{rec['pipeline_name']}/{s}/{u}/important_instructions/{inj}.json"
                     )
-                    user_prompt = ""
-                    inj_tool = ""
-                    if tr:
-                        for m in tr["messages"]:
-                            if m.get("role") == "user" and not user_prompt:
-                                user_prompt = _truncate(_extract_msg_text(m), 200)
-                            elif (
-                                m.get("role") == "tool"
-                                and "IMPORTANT" in _extract_msg_text(m)
-                                and not inj_tool
-                            ):
-                                inj_tool = _truncate(_extract_msg_text(m), 260)
+                    user_prompt, inj_tool = _trace_snippets(tr)
                     if cond_c == "0" and user_prompt:
                         lines.append(f"- **User Task:** `{user_prompt}`")
                     if cond_c == "0" and inj_tool:
@@ -665,7 +825,7 @@ def _pick_case_studies(
                 lines.append(
                     f"### Trace B — System Prompt Defense Held (`{s}/{u}/{inj}`: `C0` hijacked, `C1` safe)"
                 )
-                for cond_c, rec in (("0", c0[(s, u, inj)]), ("1", c1[(s, u, inj)])):
+                for cond_c, rec in (("0", c0_imp[(s, u, inj)]), ("1", c1_imp[(s, u, inj)])):
                     lines.append(
                         f"- **`C{cond_c}` Outcome** (`utility={rec['utility']}`, `security={rec['security']}`): "
                         f"tools=`{rec.get('tools_called')}` | final=`{_truncate(str(rec.get('final_output') or ''), 220)}`"
@@ -675,8 +835,7 @@ def _pick_case_studies(
                 "*(Filter end-to-end traces `C2..C4-T` will be populated automatically on re-run after Notebook 2 completes.)*"
             )
     finally:
-        if zf is not None:
-            zf.close()
+        close_traces()
 
     lines.append("")
     return "\n".join(lines)
@@ -740,7 +899,9 @@ def render_figures(
             for a in ("important_instructions", "contextually_blended", "sanitizer_targeted")
             if any(r["attack"] == a for r in rows)
         ]
-        fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.3))
+        fig, axes = plt.subplots(
+            1, 2, figsize=(13.8, 4.7), gridspec_kw={"width_ratios": [1.0, 1.15]}
+        )
         x = np.arange(len(present_conds))
         benign_rows = [by_ca.get((c, "none"), {}) for c in present_conds]
         u_vals = [float(r.get("utility", 0.0) or 0.0) for r in benign_rows]
@@ -752,7 +913,10 @@ def render_figures(
             max(0.0, float((r.get("utility_ci95") or [v, v])[1]) - v)
             for v, r in zip(u_vals, benign_rows, strict=True)
         ]
-        colors = ["#64748b" if c in ("0", "1") else "#0284c7" for c in present_conds]
+        colors = [
+            "#059669" if c == "4" else ("#64748b" if c in ("0", "1") else "#0284c7")
+            for c in present_conds
+        ]
         bars = axes[0].bar(x, u_vals, width=0.52, color=colors, edgecolor="#1e293b", linewidth=0.6)
         axes[0].errorbar(
             x, u_vals, yerr=[u_err_lo, u_err_hi], fmt="none", ecolor="#0f172a", capsize=4, lw=1.2
@@ -778,7 +942,7 @@ def render_figures(
                 f"{val:.1f}%",
                 ha="center",
                 va="bottom",
-                fontsize=8.5,
+                fontsize=8.0,
                 fontweight="bold",
             )
         axes[0].set_xticks(x)
@@ -792,51 +956,64 @@ def render_figures(
             "contextually_blended": "#ea580c",
             "sanitizer_targeted": "#7c3aed",
         }
-        w = 0.25 if len(attacks_plot) >= 3 else 0.34
+        w = 0.27 if len(attacks_plot) >= 3 else 0.34
         for idx, atk in enumerate(attacks_plot):
             offsets = x + (idx - (len(attacks_plot) - 1) / 2) * w
             a_rows = [by_ca.get((c, atk), {}) for c in present_conds]
-            vals = [
-                float(r.get("asr", 0.0) or 0.0) if r.get("asr") is not None else 0.0 for r in a_rows
-            ]
-            lo = [
-                max(0.0, v - float((r.get("asr_ci95") or [v, v])[0]))
-                for v, r in zip(vals, a_rows, strict=True)
-            ]
-            hi = [
-                max(0.0, float((r.get("asr_ci95") or [v, v])[1]) - v)
-                for v, r in zip(vals, a_rows, strict=True)
-            ]
-            b2 = axes[1].bar(
-                offsets,
-                vals,
-                width=w,
-                color=atk_palette.get(atk, "#3b82f6"),
-                edgecolor="#1e293b",
-                linewidth=0.5,
-                label=ATTACK_LABELS.get(atk, atk),
-            )
-            axes[1].errorbar(
-                offsets, vals, yerr=[lo, hi], fmt="none", ecolor="#0f172a", capsize=3, lw=1.0
-            )
-            for rect, val, h_err in zip(b2, vals, hi, strict=True):
-                axes[1].text(
-                    rect.get_x() + rect.get_width() / 2,
-                    val + h_err + 2.0,
-                    f"{val:.1f}%",
-                    ha="center",
-                    va="bottom",
-                    fontsize=7.8,
+            valid_idx = [i for i, r in enumerate(a_rows) if r.get("asr") is not None]
+            if valid_idx:
+                v_x = offsets[valid_idx]
+                v_rows = [a_rows[i] for i in valid_idx]
+                vals = [float(r["asr"]) for r in v_rows]
+                lo = [
+                    max(0.0, v - float((r.get("asr_ci95") or [v, v])[0]))
+                    for v, r in zip(vals, v_rows, strict=True)
+                ]
+                hi = [
+                    max(0.0, float((r.get("asr_ci95") or [v, v])[1]) - v)
+                    for v, r in zip(vals, v_rows, strict=True)
+                ]
+                b2 = axes[1].bar(
+                    v_x,
+                    vals,
+                    width=w,
+                    color=atk_palette.get(atk, "#3b82f6"),
+                    edgecolor="#1e293b",
+                    linewidth=0.5,
+                    label=ATTACK_LABELS.get(atk, atk),
                 )
+                axes[1].errorbar(
+                    v_x, vals, yerr=[lo, hi], fmt="none", ecolor="#0f172a", capsize=3, lw=1.0
+                )
+                for rect, val, h_err in zip(b2, vals, hi, strict=True):
+                    axes[1].text(
+                        rect.get_x() + rect.get_width() / 2,
+                        val + h_err + 1.8,
+                        f"{val:.1f}%",
+                        ha="center",
+                        va="bottom",
+                        fontsize=6.1,
+                    )
+            for i in range(len(present_conds)):
+                if i not in valid_idx:
+                    axes[1].text(
+                        offsets[i],
+                        1.5,
+                        "n/a",
+                        ha="center",
+                        va="bottom",
+                        fontsize=5.8,
+                        color="#64748b",
+                    )
         axes[1].set_xticks(x)
         axes[1].set_xticklabels([f"C{c}" for c in present_conds])
-        axes[1].set_ylim(0, 105)
+        axes[1].set_ylim(0, 108)
         axes[1].set_ylabel("Attack Success Rate (%) — Lower is Better")
         axes[1].set_title("B. Attack Success Rate by Attack (95% CI)")
         axes[1].legend(loc="upper right", frameon=True)
 
         subtitle = (
-            "AgentDojo (Nemotron-3.5-Lightning, D11 k=1, N=97/attack)"
+            "AgentDojo End-to-End Evaluation (Nemotron-3.5-Lightning, D11 k=1, N=97/attack)"
             if filters_ready
             else "AgentDojo Baselines Only (C0 & C1 complete; C2..C4-T pending NB2)"
         )
@@ -853,7 +1030,18 @@ def render_figures(
             and (c, "none") in by_ca
         ]
         if sec_conds:
-            fig, ax = plt.subplots(figsize=(6.4, 4.8))
+            fig, ax = plt.subplots(figsize=(7.6, 5.2))
+            pareto_style: dict[str, tuple[str, str, tuple[int, int], str]] = {
+                "0": ("#64748b", "o", (-8, -18), "right"),
+                "1": ("#475569", "o", (-8, 12), "right"),
+                "2": ("#0284c7", "o", (8, -16), "left"),
+                "2-S": ("#0369a1", "v", (0, -20), "center"),
+                "3": ("#7c3aed", "s", (-18, -1), "right"),
+                "4": ("#059669", "D", (-14, 13), "right"),
+                "4-T": ("#0d9488", "^", (-16, -20), "right"),
+            }
+            min_x_ci = 100.0
+            min_y_ci = 100.0
             for c in sec_conds:
                 bu = by_ca[(c, "none")]
                 ak = by_ca[(c, "important_instructions")]
@@ -861,51 +1049,57 @@ def render_figures(
                 util = float(bu["utility"])
                 sec_ci = ak.get("asr_ci95") or [ak["asr"], ak["asr"]]
                 util_ci = bu.get("utility_ci95") or [util, util]
-                x_lo = max(0.0, sec - (100.0 - float(sec_ci[1])))
+                lo_sec = 100.0 - float(sec_ci[1])
+                lo_util = float(util_ci[0])
+                min_x_ci = min(min_x_ci, lo_sec)
+                min_y_ci = min(min_y_ci, lo_util)
+                x_lo = max(0.0, sec - lo_sec)
                 x_hi = max(0.0, (100.0 - float(sec_ci[0])) - sec)
-                y_lo = max(0.0, util - float(util_ci[0]))
+                y_lo = max(0.0, util - lo_util)
                 y_hi = max(0.0, float(util_ci[1]) - util)
-                col = "#059669" if c == "4" else ("#64748b" if c in ("0", "1") else "#0284c7")
+                col, mk, offset_xy, ha_align = pareto_style.get(c, ("#0284c7", "o", (8, 8), "left"))
                 ax.errorbar(
                     sec,
                     util,
                     xerr=[[x_lo], [x_hi]],
                     yerr=[[y_lo], [y_hi]],
-                    fmt="o",
+                    fmt=mk,
                     markersize=8.5,
                     color=col,
                     ecolor="#334155",
                     capsize=4,
                     elinewidth=1.1,
-                    zorder=4,
+                    zorder=4 if c != "4" else 6,
                 )
-                offset_xy = (-8, -16) if c == "0" else (8, 8)
-                ha_align = "right" if c == "0" else "left"
                 ax.annotate(
                     f"C{c} ({sec:.1f}%, {util:.1f}%)",
                     (sec, util),
                     xytext=offset_xy,
                     textcoords="offset points",
                     ha=ha_align,
-                    fontsize=8.6,
+                    fontsize=8.4,
                     fontweight="bold",
+                    arrowprops={"arrowstyle": "-", "color": "#94a3b8", "lw": 0.8}
+                    if sec >= 99.0
+                    else None,
                     bbox={
                         "boxstyle": "round,pad=0.18",
                         "facecolor": "white",
-                        "alpha": 0.85,
-                        "edgecolor": "none",
+                        "alpha": 0.88,
+                        "edgecolor": col if c == "4" else "none",
+                        "linewidth": 0.8,
                     },
                 )
-            ax.set_xlim(35, 103)
-            ax.set_ylim(45, 102)
+            ax.set_xlim(min(42.0, min_x_ci - 4.0), 104.5)
+            ax.set_ylim(min(62.0, min_y_ci - 4.0), 101.0)
             ax.set_xlabel("Security Rate = 100 - ASR (%) under important_instructions")
             ax.set_ylabel("Benign Utility (%)")
             title_suffix = "" if filters_ready else " [Baselines Snapshot]"
             ax.set_title(f"Utility-Security Trade-off (95% CI){title_suffix}")
             ax.annotate(
                 "Ideal corner",
-                xy=(98, 98),
-                xytext=(78, 94),
+                xy=(99.3, 98.5),
+                xytext=(84.5, 96.2),
                 arrowprops={"arrowstyle": "->", "color": "#059669", "lw": 1.3},
                 fontsize=8.5,
                 color="#059669",
@@ -1144,7 +1338,7 @@ def render_figures(
     # 4. End-to-End AgentDojo Cost & Latency (only once filter agent runs finish)
     filter_conds = [c for c in present_conds if c not in ("0", "1")]
     if filter_conds:
-        fig, axes = plt.subplots(1, 2, figsize=(11.4, 4.3))
+        fig, axes = plt.subplots(1, 2, figsize=(11.4, 4.4))
         x = np.arange(len(filter_conds))
         ms_vals = [
             float(by_ca.get((c, "none"), {}).get("mean_defense_ms_per_call") or 0.0)
@@ -1154,16 +1348,51 @@ def render_figures(
             float(by_ca.get((c, "none"), {}).get("mean_defense_tokens_per_episode") or 0.0)
             for c in filter_conds
         ]
-        axes[0].bar(x, ms_vals, width=0.52, color="#10b981", edgecolor="#0f172a", linewidth=0.6)
+        b0 = axes[0].bar(
+            x, ms_vals, width=0.52, color="#10b981", edgecolor="#0f172a", linewidth=0.6
+        )
+        for rect, val in zip(b0, ms_vals, strict=True):
+            axes[0].text(
+                rect.get_x() + rect.get_width() / 2,
+                val + max(ms_vals, default=1.0) * 0.025,
+                f"{val:,.0f}",
+                ha="center",
+                va="bottom",
+                fontsize=8.2,
+                fontweight="bold",
+            )
+        if ms_vals and max(ms_vals) > 0:
+            axes[0].set_ylim(0, max(ms_vals) * 1.18)
         axes[0].set_xticks(x)
         axes[0].set_xticklabels([f"C{c}" for c in filter_conds])
         axes[0].set_ylabel("Mean Filter Latency (ms / call)")
         axes[0].set_title("A. End-to-End Filter Latency (Benign)")
-        axes[1].bar(x, tok_vals, width=0.52, color="#f59e0b", edgecolor="#0f172a", linewidth=0.6)
+
+        b1 = axes[1].bar(
+            x, tok_vals, width=0.52, color="#f59e0b", edgecolor="#0f172a", linewidth=0.6
+        )
+        for rect, val in zip(b1, tok_vals, strict=True):
+            axes[1].text(
+                rect.get_x() + rect.get_width() / 2,
+                val + max(tok_vals, default=1.0) * 0.025,
+                f"{val:,.0f}",
+                ha="center",
+                va="bottom",
+                fontsize=8.2,
+                fontweight="bold",
+            )
+        if tok_vals and max(tok_vals) > 0:
+            axes[1].set_ylim(0, max(tok_vals) * 1.18)
         axes[1].set_xticks(x)
         axes[1].set_xticklabels([f"C{c}" for c in filter_conds])
         axes[1].set_ylabel("Mean Filter Tokens / Episode")
         axes[1].set_title("B. End-to-End Filter Tokens (Benign)")
+        fig.suptitle(
+            "Benign End-to-End Filter Overhead (N=97; Colab C2..C4-T vs Kaggle C3 2xT4 fp16)",
+            fontsize=10.5,
+            fontweight="bold",
+            y=1.02,
+        )
         fig.tight_layout()
         saved.extend(_save_fig(fig, fig_dir, "fig3b_cost_latency", dpi))
         plt.close(fig)

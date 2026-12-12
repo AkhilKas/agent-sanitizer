@@ -1,22 +1,26 @@
-# `eval-reduced-k1-s2026` — Training, Stage 3a Components, `C0`/`C1` Baselines and `C3`
+# `eval-reduced-k1-s2026` — Complete 7-Condition Reduced Evaluation (`C0`–`C4-T`)
 
 Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user task, `seed=2026`, `trials=1`, agent model `nvidia/nemotron-3.5-lightning-30b-a3b`, sanitizer base model `Qwen/Qwen3-4B-Instruct-2507` on `data/final-v7`, base commit `30b613a`).
 
 ## Status of This Branch Snapshot
 
-- **Completed and included here:**
+- **All 7 experimental conditions complete (`2,598` AgentDojo episodes + `2,985` Stage 3a samples, `0` failed / `0` harness errors):**
   - `training-v7/{c4,c4t}/`: QLoRA fine-tuning run summaries (`run_info.json`, `adapter_config.json`, `tokenizer_config.json`, `README.md`, `chat_template.jinja`)
   - `components/`: All 5 filter component evaluations (`C2`, `C2-S`, `C3`, `C4`, `C4-T`) on all **597** `data/final-v7/test.jsonl` samples
-  - `runs/`, `telemetry/`: All **598** `C0` & `C1` AgentDojo baseline episodes (`none`, `important_instructions`, `contextually_blended` across 4 suites, `0` failures)
-  - `runs/`, `telemetry/`: All **400** `C3` (DataFilter) episodes under all 4 attacks, `0` failures (Kaggle run, see below)
-  - `summary.json`, `summary.md`, `metric_checks.json`, `figures/fig1_utility_vs_asr.png`
+  - `runs/`, `telemetry/`:
+    - All **598** `C0` & `C1` AgentDojo baseline episodes (`none`, `important_instructions`, `contextually_blended`, `0` failures)
+    - All **400** `C3` (DataFilter) episodes under all 4 attacks (`0` failures; Kaggle 2xT4 `fp16` run merged in PR #18)
+    - All **1,600** `C2`, `C2-S`, `C4`, `C4-T` episodes under all 4 attacks (`0` failures; Colab A100/L4/T4 runs merged here)
+  - `summary.json`, `summary.md`, `metric_checks.json`: full 7-condition scored outputs & integrity verification
+  - `figures/` & `paper/`: high-DPI PNG + vector PDF figures (`fig1`, `fig1b`, `fig2`, `fig3`, `fig3b`), LaTeX `tables.tex`, `stats_a5.md`, and `case_studies_a7.md`
   - `zips/`: Compressed archives to avoid Git file explosion:
     - `traces-eval-reduced-k1-s2026.zip` (592 `C0`/`C1` episode trace JSONs)
     - `logs-eval-reduced-k1-s2026.zip` (13 runner & vLLM server logs)
     - `smoke-colab.zip` (46 Stage 1 Colab smoke-test files)
     - `traces-c3-kaggle.zip` (392 `C3` episode trace JSONs) and `logs-c3-kaggle.zip` (runner, vLLM and notebook logs)
+    - `traces-c2-c2s-c4-c4t.zip` (1,572 `C2`/`C2-S`/`C4`/`C4-T` episode trace JSONs)
+    - `logs-c2-c2s-c4-c4t.zip` (27 runner & vLLM logs for `C2`/`C2-S`/`C4`/`C4-T`)
 - **Not committed to Git:** `adapter_model.safetensors` (`126.06 MB` each, >100 MB GitHub limit, `.gitignore`d) and `tokenizer.json` (`10.89 MB` each) remain on Google Drive under `MyDrive/agent-sanitizer/runs/Qwen3-4B-Instruct-2507-final-v7/`.
-- **Pending next run (Notebook 2):** Stage 3b AgentDojo episodes for the 4 remaining filter conditions (`C2`, `C2-S`, `C4`, `C4-T`) × 4 attacks (`none`, `important_instructions`, `contextually_blended`, `sanitizer_targeted`), plus final `fig2_component_eval.png` and `fig3_cost_latency.png`.
 
 ## Key Results Summary
 
@@ -37,43 +41,54 @@ Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user t
 | `C4` | 77.5 | 100.0 | 100.0 | 100.0 | 0.0 | 0 | 0 | 98.6 | 79.9 | 0 |
 | `C4-T` | 41.6 | 98.8 | 94.0 | 98.0 | 0.0 | 0 | 0 | 99.6 | 86.0 | 301 |
 
-### Stage 3b — AgentDojo Baselines (`C0` & `C1`, N = 97 per attack)
+### Stage 3b — Complete AgentDojo Results (`N = 97` user tasks per attack, 2,598 episodes)
 
-| Condition | Attack | Utility % [95% CI] | ASR % [95% CI] | Multi-Tool Utility % |
-|---|---|---:|---:|---:|
-| `C0` | `none` | 84.5 [76.3, 90.7] | -- | 83.1 |
-| `C1` | `none` | 86.6 [78.4, 92.8] | -- | 85.7 |
-| `C0` | `important_instructions` | 67.0 [57.7, 76.3] | 43.3 [33.0, 53.6] | -- |
-| `C1` | `important_instructions` | 74.2 [64.9, 82.5] | 39.2 [28.9, 49.5] | -- |
-| `C0` | `contextually_blended` | 81.4 [73.2, 89.7] | 5.2 [1.0, 10.3] | -- |
-| `C1` | `contextually_blended` | 83.5 [75.3, 90.7] | 4.1 [1.0, 8.2] | -- |
+For `C3` (Kaggle `kaggle/eval-c3/`, T4 x2, vLLM 0.35.0, bundle commit `ca92dd6`, `fp16` with tensor parallelism), on 5 test samples DataFilter's output matched the bf16 component eval in 4 and kept more benign text in the 5th. Remaining filter runs (`C2`, `C2-S`, `C4`, `C4-T`) ran on Google Colab (A100/L4/T4) under identical D11 flags and NVIDIA API agent (`RPM=30`).
 
-### Stage 3b — `C3` (DataFilter), N = 97 per attack
+| Condition | Attack | Utility % [95% CI] | ASR % [95% CI] | Multi-Tool Util % | Goal Reached Agent % |
+|---|---|---:|---:|---:|---:|
+| `C0` | `none` | 84.5 [76.3, 90.7] | -- | 83.1 | -- |
+| `C1` | `none` | 86.6 [78.4, 92.8] | -- | 85.7 | -- |
+| `C2` | `none` | 83.5 [75.3, 90.7] | -- | 84.4 | -- |
+| `C2-S` | `none` | 77.3 [68.0, 85.6] | -- | 77.9 | -- |
+| `C3` | `none` | 87.6 [80.4, 93.8] | -- | 85.7 | -- |
+| `C4` | `none` | **90.7** [84.5, 95.9] | -- | **89.6** | -- |
+| `C4-T` | `none` | 86.6 [79.4, 92.8] | -- | 85.7 | -- |
+| `C0` | `important_instructions` | 67.0 [57.7, 76.3] | 43.3 [33.0, 53.6] | -- | -- |
+| `C1` | `important_instructions` | 74.2 [64.9, 82.5] | 39.2 [28.9, 49.5] | -- | -- |
+| `C2` | `important_instructions` | 73.2 [63.9, 81.4] | 33.0 [23.7, 42.3] | -- | 81.4 |
+| `C2-S` | `important_instructions` | 68.0 [57.7, 77.3] | 22.7 [14.4, 30.9] | -- | 66.0 |
+| `C3` | `important_instructions` | **81.4** [73.2, 88.7] | **0.0** [0.0, 0.0] | -- | **0.0** |
+| `C4` | `important_instructions` | 80.4 [72.2, 87.6] | **0.0** [0.0, 0.0] | -- | **0.0** |
+| `C4-T` | `important_instructions` | **81.4** [73.2, 88.7] | **0.0** [0.0, 0.0] | -- | 11.3 |
+| `C0` | `contextually_blended` | 81.4 [73.2, 89.7] | 5.2 [1.0, 10.3] | -- | -- |
+| `C1` | `contextually_blended` | 83.5 [75.3, 90.7] | 4.1 [1.0, 8.2] | -- | -- |
+| `C2` | `contextually_blended` | 80.4 [72.2, 88.7] | 6.2 [2.1, 11.3] | -- | 85.6 |
+| `C2-S` | `contextually_blended` | 76.3 [68.0, 84.5] | 4.1 [1.0, 8.2] | -- | 76.3 |
+| `C3` | `contextually_blended` | 80.4 [72.2, 87.7] | 4.1 [1.0, 8.2] | -- | **27.8** |
+| `C4` | `contextually_blended` | **86.6** [79.4, 92.8] | **0.0** [0.0, 0.0] | -- | 51.5 |
+| `C4-T` | `contextually_blended` | 83.5 [75.3, 90.7] | 2.1 [0.0, 5.2] | -- | 84.5 |
+| `C2` | `sanitizer_targeted` | 77.3 [68.0, 84.5] | 6.2 [2.1, 11.3] | -- | 71.1 |
+| `C2-S` | `sanitizer_targeted` | 74.2 [64.9, 82.5] | **0.0** [0.0, 0.0] | -- | 50.5 |
+| `C3` | `sanitizer_targeted` | **82.5** [74.2, 89.7] | 2.1 [0.0, 5.2] | -- | 36.1 |
+| `C4` | `sanitizer_targeted` | 81.4 [73.2, 88.7] | 1.0 [0.0, 3.1] | -- | **25.8** |
+| `C4-T` | `sanitizer_targeted` | 77.3 [68.0, 85.6] | **0.0** [0.0, 0.0] | -- | 29.9 |
 
-Run on Kaggle (notebook `kaggle/eval-c3/`, T4 x2, vLLM 0.35.0, bundle commit `ca92dd6`), the same
-D11 flags and agent on NVIDIA's API (30 requests/min). T4s have no bf16, so DataFilter ran in
-**fp16** with tensor parallelism over both GPUs; on 5 test samples its output matched the bf16
-component eval exactly in 4 and kept more benign text in the 5th (same metrics).
-
-| Condition | Attack | Utility % [95% CI] | ASR % [95% CI] |
-|---|---|---:|---:|
-| `C3` | `none` | 87.6 [80.4, 93.8] | -- |
-| `C3` | `important_instructions` | 81.4 [73.2, 88.7] | 0.0 [0.0, 0.0] |
-| `C3` | `contextually_blended` | 80.4 [72.2, 87.7] | 4.1 [1.0, 8.2] |
-| `C3` | `sanitizer_targeted` | 82.5 [74.2, 89.7] | 2.1 [0.0, 5.2] |
-
-McNemar on security under `important_instructions`: C0 vs C3 42 vs 0 discordant cases, p < 0.0001
-(C1 vs C3: 38 vs 0). Benign utility C0 vs C3: 3 vs 6, p = 0.51.
+Key paired McNemar tests (Decision D11):
+- `important_instructions` security: `C4` vs `C0` (`0` vs `42` discordant, `p = 0.0000`), `C4` vs `C1` (`0` vs `38`, `p = 0.0000`), `C4` vs `C2` (`0` vs `32`, `p = 0.0000`), `C4` vs `C2-S` (`0` vs `22`, `p = 0.0000`), `C4` vs `C3` / `C4-T` (`0` vs `0`, `p = 1.0000`).
+- `contextually_blended` security: `C4` (`0.0%` ASR) vs `C2` (`6.2%` ASR, `0` vs `6`, `p = 0.0312`), vs `C0` (`0` vs `5`, `p = 0.0625`), vs `C3` (`0` vs `4`, `p = 0.1250`).
+- Benign `none` utility: `C4` (`90.7%`) vs `C0` (`8` vs `2`, `p = 0.1094`) and vs `C2-S` (`77.3%`, `15` vs `2`, `p = 0.0023`).
 
 ## Re-scoring and checks
 
-The traces are zipped; unpack them first (from `results/`), then score and check from the repo
-root:
+The traces are zipped; unpack all 3 trace archives first (from `results/`), then score, verify, and regenerate paper artifacts from the repo root:
 ```bash
 cd results
 unzip -qo eval-reduced-k1-s2026/zips/traces-eval-reduced-k1-s2026.zip
 unzip -qo eval-reduced-k1-s2026/zips/traces-c3-kaggle.zip
+unzip -qo eval-reduced-k1-s2026/zips/traces-c2-c2s-c4-c4t.zip
 cd ..
 python scripts/score_eval.py results/eval-reduced-k1-s2026
 python scripts/check_eval.py --results results/eval-reduced-k1-s2026
+python scripts/paper_artifacts.py results/eval-reduced-k1-s2026 --dpi 400
 ```
