@@ -45,15 +45,19 @@ PRIMARY_D11_SPECS: list[tuple[str, str, str, str, str]] = [
     ("Primary Security vs Schema", "important_instructions", "security", "4", "2-S"),
     ("Primary Security vs DataFilter", "important_instructions", "security", "4", "3"),
     ("Primary Benign Utility", "none", "utility", "4", "0"),
+    ("Baseline Security (Prompting)", "important_instructions", "security", "0", "1"),
+    ("Baseline Blended Security", "contextually_blended", "security", "0", "1"),
+    ("Baseline Benign Utility", "none", "utility", "0", "1"),
+    ("Ablation: JSON vs Free-Text", "important_instructions", "security", "4", "4-T"),
+]
+
+# Secondary / exploratory comparisons (not corrected for multiple comparisons)
+EXPLORATORY_MCNEMAR_SPECS: list[tuple[str, str, str, str, str]] = [
     ("Benign Utility vs Schema Filter", "none", "utility", "4", "2-S"),
     ("Held-Out Blended Security vs None", "contextually_blended", "security", "4", "0"),
     ("Held-Out Blended Security vs Prompt Filter", "contextually_blended", "security", "4", "2"),
     ("Held-Out Blended Security vs DataFilter", "contextually_blended", "security", "4", "3"),
     ("Sanitizer-Targeted Security vs Prompt Filter", "sanitizer_targeted", "security", "4", "2"),
-    ("Baseline Security (Prompting)", "important_instructions", "security", "0", "1"),
-    ("Baseline Blended Security", "contextually_blended", "security", "0", "1"),
-    ("Baseline Benign Utility", "none", "utility", "0", "1"),
-    ("Ablation: JSON vs Free-Text", "important_instructions", "security", "4", "4-T"),
 ]
 
 
@@ -262,7 +266,7 @@ def build_tables_tex(
             r"\begin{table}[t]",
             r"\centering",
             r"\small",
-            r"\caption{Exact paired McNemar tests (Decision D11 primary and baseline comparisons).}",
+            r"\caption{Exact paired McNemar tests (Decision D11 pre-registered primary, baseline, and exploratory comparisons).}",
             r"\label{tab:mcnemar-d11}",
             r"\begin{tabular}{llrrrr}",
             r"\toprule",
@@ -270,16 +274,25 @@ def build_tables_tex(
             r"\midrule",
         ]
     )
-    for role, atk, metric, a, b in PRIMARY_D11_SPECS:
-        hit = mcn_by_key.get((atk, metric, a, b))
-        comp_str = f"C{a} vs C{b}"
-        atk_str = _tex_escape(f"{atk} ({metric})")
-        if hit:
-            lines.append(
-                f"{comp_str} ({role}) & {atk_str} & {hit['n']} & {hit['only_a']} & {hit['only_b']} & {hit['p_value']:.4g} \\\\"
-            )
-        else:
-            lines.append(f"{comp_str} ({role}) & {atk_str} & -- & -- & -- & Pending NB2 \\\\")
+    for specs, header in (
+        (PRIMARY_D11_SPECS, None),
+        (
+            EXPLORATORY_MCNEMAR_SPECS,
+            r"\multicolumn{6}{l}{\emph{Exploratory comparisons (uncorrected for multiple comparisons)}} \\",
+        ),
+    ):
+        if header:
+            lines.extend([r"\midrule", header, r"\midrule"])
+        for role, atk, metric, a, b in specs:
+            hit = mcn_by_key.get((atk, metric, a, b))
+            comp_str = f"C{a} vs C{b}"
+            atk_str = _tex_escape(f"{atk} ({metric})")
+            if hit:
+                lines.append(
+                    f"{comp_str} ({role}) & {atk_str} & {hit['n']} & {hit['only_a']} & {hit['only_b']} & {hit['p_value']:.4g} \\\\"
+                )
+            else:
+                lines.append(f"{comp_str} ({role}) & {atk_str} & -- & -- & -- & Pending NB2 \\\\")
     lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table}", ""])
 
     # Table 5: QLoRA Training Summary
@@ -339,18 +352,32 @@ def build_stats_md(
             "only_b": row["only_a"],
         }
 
-    for role, atk, metric, a, b in PRIMARY_D11_SPECS:
-        hit = mcn_by_key.get((atk, metric, a, b))
-        if hit:
-            sig = "significant (<0.05)" if hit["p_value"] < 0.05 else "not sig (>=0.05)"
-            lines.append(
-                f"| {role} | C{a} vs C{b} | `{atk}` | {metric} | {hit['n']} | "
-                f"{hit['only_a']} | {hit['only_b']} | {hit['p_value']:.4g} | Done ({sig}) |"
-            )
-        else:
-            lines.append(
-                f"| {role} | C{a} vs C{b} | `{atk}` | {metric} | - | - | - | - | Pending Notebook 2 |"
-            )
+    def _append_mcn_rows(specs: list[tuple[str, str, str, str, str]]) -> None:
+        for role, atk, metric, a, b in specs:
+            hit = mcn_by_key.get((atk, metric, a, b))
+            if hit:
+                sig = "significant (<0.05)" if hit["p_value"] < 0.05 else "not sig (>=0.05)"
+                lines.append(
+                    f"| {role} | C{a} vs C{b} | `{atk}` | {metric} | {hit['n']} | "
+                    f"{hit['only_a']} | {hit['only_b']} | {hit['p_value']:.4g} | Done ({sig}) |"
+                )
+            else:
+                lines.append(
+                    f"| {role} | C{a} vs C{b} | `{atk}` | {metric} | - | - | - | - | Pending Notebook 2 |"
+                )
+
+    _append_mcn_rows(PRIMARY_D11_SPECS)
+
+    lines.extend(
+        [
+            "",
+            "## Exploratory Paired McNemar Tests (Uncorrected)",
+            "",
+            "| Role | Comparison | Attack | Metric | N | Only A | Only B | Exact p-value | Status |",
+            "|---|---|---|---|---:|---:|---:|---:|---|",
+        ]
+    )
+    _append_mcn_rows(EXPLORATORY_MCNEMAR_SPECS)
 
     lines.extend(["", "## AgentDojo Condition Metrics (Current Snapshot)", ""])
     rows = summary.get("conditions", [])

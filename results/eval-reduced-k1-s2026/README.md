@@ -20,7 +20,7 @@ Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user t
     - `traces-c3-kaggle.zip` (392 `C3` episode trace JSONs) and `logs-c3-kaggle.zip` (runner, vLLM and notebook logs)
     - `traces-c2-c2s-c4-c4t.zip` (1,572 `C2`/`C2-S`/`C4`/`C4-T` episode trace JSONs)
     - `logs-c2-c2s-c4-c4t.zip` (27 runner & vLLM logs for `C2`/`C2-S`/`C4`/`C4-T`)
-- **Not committed to Git:** `adapter_model.safetensors` (`126.06 MB` each, >100 MB GitHub limit, `.gitignore`d) and `tokenizer.json` (`10.89 MB` each) remain on Google Drive under `MyDrive/agent-sanitizer/runs/Qwen3-4B-Instruct-2507-final-v7/`.
+- **Not committed to Git:** `adapter_model.safetensors` (`126.06 MB` each, >100 MB GitHub limit, `.gitignore`d) and `tokenizer.json` (`10.89 MB` each) are hosted in GitHub release [`v7-adapters`](https://github.com/AkhilKas/agent-sanitizer/releases/tag/v7-adapters) (`c4-adapter-v7.zip`, `c4t-adapter-v7.zip`).
 
 ## Key Results Summary
 
@@ -43,7 +43,7 @@ Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user t
 
 ### Stage 3b — Complete AgentDojo Results (`N = 97` user tasks per attack, 2,598 episodes)
 
-For `C3` (Kaggle `kaggle/eval-c3/`, T4 x2, vLLM 0.35.0, bundle commit `ca92dd6`, `fp16` with tensor parallelism), on 5 test samples DataFilter's output matched the bf16 component eval in 4 and kept more benign text in the 5th. Remaining filter runs (`C2`, `C2-S`, `C4`, `C4-T`) ran on Google Colab (A100/L4/T4) under identical D11 flags and NVIDIA API agent (`RPM=30`).
+For `C3` (Kaggle `kaggle/eval-c3/`, T4 x2, vLLM 0.35.0, bundle commit `ca92dd6`, `fp16` with tensor parallelism), on 5 test samples DataFilter's output matched the bf16 component eval in 4 and kept more benign text in the 5th. Training (`training-v7/`) and all Stage 3a component evaluations (`components/`, `N = 597`) ran on Colab NVIDIA L4 (`22.5 GiB`, `bfloat16`). Stage 3b filter runs (`C2`, `C2-S`, `C4`, `C4-T`) ran across Google Colab sessions (`T4` `float16`, `A100` `bfloat16`, and intermediate restarts across `T4`/`L4` — exact session/condition log in [`docs/DECISIONS.md`](../../docs/DECISIONS.md#d11-reduced-evaluation-run-first-exploratory-written-before-the-run)) under identical D11 flags and NVIDIA API agent (`RPM=30`).
 
 | Condition | Attack | Utility % [95% CI] | ASR % [95% CI] | Multi-Tool Util % | Goal Reached Agent % |
 |---|---|---:|---:|---:|---:|

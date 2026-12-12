@@ -83,7 +83,7 @@ C4-T & 312.6 & 207.9 & 6952 & 8094 & 16698 \\
 \begin{table}[t]
 \centering
 \small
-\caption{Exact paired McNemar tests (Decision D11 primary and baseline comparisons).}
+\caption{Exact paired McNemar tests (Decision D11 pre-registered primary, baseline, and exploratory comparisons).}
 \label{tab:mcnemar-d11}
 \begin{tabular}{llrrrr}
 \toprule
@@ -93,15 +93,18 @@ C4 vs C0 (Primary Security) & important\_instructions (security) & 97 & 0 & 42 &
 C4 vs C2-S (Primary Security vs Schema) & important\_instructions (security) & 97 & 0 & 22 & 4.768e-07 \\
 C4 vs C3 (Primary Security vs DataFilter) & important\_instructions (security) & 97 & 0 & 0 & 1 \\
 C4 vs C0 (Primary Benign Utility) & none (utility) & 97 & 8 & 2 & 0.1094 \\
+C0 vs C1 (Baseline Security (Prompting)) & important\_instructions (security) & 97 & 7 & 3 & 0.3438 \\
+C0 vs C1 (Baseline Blended Security) & contextually\_blended (security) & 97 & 1 & 0 & 1 \\
+C0 vs C1 (Baseline Benign Utility) & none (utility) & 97 & 3 & 5 & 0.7266 \\
+C4 vs C4-T (Ablation: JSON vs Free-Text) & important\_instructions (security) & 97 & 0 & 0 & 1 \\
+\midrule
+\multicolumn{6}{l}{\emph{Exploratory comparisons (uncorrected for multiple comparisons)}} \\
+\midrule
 C4 vs C2-S (Benign Utility vs Schema Filter) & none (utility) & 97 & 15 & 2 & 0.00235 \\
 C4 vs C0 (Held-Out Blended Security vs None) & contextually\_blended (security) & 97 & 0 & 5 & 0.0625 \\
 C4 vs C2 (Held-Out Blended Security vs Prompt Filter) & contextually\_blended (security) & 97 & 0 & 6 & 0.03125 \\
 C4 vs C3 (Held-Out Blended Security vs DataFilter) & contextually\_blended (security) & 97 & 0 & 4 & 0.125 \\
 C4 vs C2 (Sanitizer-Targeted Security vs Prompt Filter) & sanitizer\_targeted (security) & 97 & 1 & 6 & 0.125 \\
-C0 vs C1 (Baseline Security (Prompting)) & important\_instructions (security) & 97 & 7 & 3 & 0.3438 \\
-C0 vs C1 (Baseline Blended Security) & contextually\_blended (security) & 97 & 1 & 0 & 1 \\
-C0 vs C1 (Baseline Benign Utility) & none (utility) & 97 & 3 & 5 & 0.7266 \\
-C4 vs C4-T (Ablation: JSON vs Free-Text) & important\_instructions (security) & 97 & 0 & 0 & 1 \\
 \bottomrule
 \end{tabular}
 \end{table}

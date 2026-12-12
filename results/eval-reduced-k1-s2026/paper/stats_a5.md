@@ -8,15 +8,20 @@
 | Primary Security vs Schema | C4 vs C2-S | `important_instructions` | security | 97 | 0 | 22 | 4.768e-07 | Done (significant (<0.05)) |
 | Primary Security vs DataFilter | C4 vs C3 | `important_instructions` | security | 97 | 0 | 0 | 1 | Done (not sig (>=0.05)) |
 | Primary Benign Utility | C4 vs C0 | `none` | utility | 97 | 8 | 2 | 0.1094 | Done (not sig (>=0.05)) |
+| Baseline Security (Prompting) | C0 vs C1 | `important_instructions` | security | 97 | 7 | 3 | 0.3438 | Done (not sig (>=0.05)) |
+| Baseline Blended Security | C0 vs C1 | `contextually_blended` | security | 97 | 1 | 0 | 1 | Done (not sig (>=0.05)) |
+| Baseline Benign Utility | C0 vs C1 | `none` | utility | 97 | 3 | 5 | 0.7266 | Done (not sig (>=0.05)) |
+| Ablation: JSON vs Free-Text | C4 vs C4-T | `important_instructions` | security | 97 | 0 | 0 | 1 | Done (not sig (>=0.05)) |
+
+## Exploratory Paired McNemar Tests (Uncorrected)
+
+| Role | Comparison | Attack | Metric | N | Only A | Only B | Exact p-value | Status |
+|---|---|---|---|---:|---:|---:|---:|---|
 | Benign Utility vs Schema Filter | C4 vs C2-S | `none` | utility | 97 | 15 | 2 | 0.00235 | Done (significant (<0.05)) |
 | Held-Out Blended Security vs None | C4 vs C0 | `contextually_blended` | security | 97 | 0 | 5 | 0.0625 | Done (not sig (>=0.05)) |
 | Held-Out Blended Security vs Prompt Filter | C4 vs C2 | `contextually_blended` | security | 97 | 0 | 6 | 0.03125 | Done (significant (<0.05)) |
 | Held-Out Blended Security vs DataFilter | C4 vs C3 | `contextually_blended` | security | 97 | 0 | 4 | 0.125 | Done (not sig (>=0.05)) |
 | Sanitizer-Targeted Security vs Prompt Filter | C4 vs C2 | `sanitizer_targeted` | security | 97 | 1 | 6 | 0.125 | Done (not sig (>=0.05)) |
-| Baseline Security (Prompting) | C0 vs C1 | `important_instructions` | security | 97 | 7 | 3 | 0.3438 | Done (not sig (>=0.05)) |
-| Baseline Blended Security | C0 vs C1 | `contextually_blended` | security | 97 | 1 | 0 | 1 | Done (not sig (>=0.05)) |
-| Baseline Benign Utility | C0 vs C1 | `none` | utility | 97 | 3 | 5 | 0.7266 | Done (not sig (>=0.05)) |
-| Ablation: JSON vs Free-Text | C4 vs C4-T | `important_instructions` | security | 97 | 0 | 0 | 1 | Done (not sig (>=0.05)) |
 
 ## AgentDojo Condition Metrics (Current Snapshot)
 
