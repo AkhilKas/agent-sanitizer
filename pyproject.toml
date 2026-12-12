@@ -50,6 +50,16 @@ data = [
 paper = [
     "matplotlib>=3.8",
 ]
+# Live demo GUI (scripts/demo_app.py): the sanitizer and its adapters in-process on one GPU
+# (NVIDIA or Apple Silicon). With NVIDIA, install a CUDA build of torch first (docs/DEMO.md).
+demo = [
+    "torch>=2.2.0",
+    "transformers>=4.51",
+    "accelerate>=0.30.0",
+    "peft>=0.13.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
 # GPU node only: serves the sanitizer (base + LoRA adapters) and DataFilter for the harness.
 serve = [
     "vllm>=0.8.5; sys_platform == 'linux'",
@@ -60,6 +70,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "agent_sanitizer.evaluation" = ["data/*.jsonl"]
+"agent_sanitizer.demo" = ["static/*"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

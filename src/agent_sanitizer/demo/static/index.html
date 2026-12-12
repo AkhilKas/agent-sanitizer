@@ -1,0 +1,893 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Sanitizer | Research Demo</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0e131d;
+  --panel: #151c2a;
+  --panel-2: #1b2435;
+  --line: #2a3550;
+  --ink: #e4e9f3;
+  --muted: #98a3ba;
+  --blue: #8aa4ff;
+  --blue-strong: #4a63d8;
+  --wash: rgba(138, 164, 255, .13);
+  --attack: #ff8aa6;
+  --rose: rgba(255, 92, 132, .14);
+  --clear: #5fd6ad;
+  --mint: rgba(95, 214, 173, .12);
+  --display: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, p, pre, dl, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; }
+h1 { font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -.02em; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; }
+p { max-width: 80ch; }
+pre { font: inherit; }
+pre, dd, dt, td, p { overflow-wrap: anywhere; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { min-height: 32px; }
+button, select, textarea { border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); }
+button { padding: 4px 10px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+button[aria-disabled="true"], button:disabled, select:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
+select { width: 100%; min-width: 0; padding: 4px 26px 4px 8px; text-overflow: ellipsis; }
+summary { cursor: pointer; font-weight: 600; }
+mark { color: var(--attack); background: var(--rose); text-decoration: underline; text-underline-offset: .18em; text-decoration-color: rgba(255, 138, 166, .6); }
+.i { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+.i.fill { fill: currentColor; stroke: none; }
+.wrap { width: min(100% - 56px, 1360px); margin-inline: auto; }
+.top { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top-inner { display: flex; align-items: center; min-height: 52px; gap: clamp(10px, 2.5vw, 32px); }
+.wordmark { font: 700 17px/1 var(--display); white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+.wordmark .i { color: var(--clear); }
+.tabs { display: flex; align-self: stretch; }
+.tab { background: transparent; border: 0; border-radius: 0; padding: 6px 16px; border-bottom: 3px solid transparent; color: var(--muted); }
+.tab[aria-selected="true"] { border-color: var(--blue); color: var(--ink); }
+.model { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.model::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.model[data-state="ready"] { color: var(--clear); }
+.model[data-state="ready"]::before { background: var(--clear); }
+.model[data-state="off"]::before { background: var(--attack); }
+.running { display: inline-flex; align-items: center; gap: 6px; background: var(--wash); color: var(--blue); padding: 3px 8px; border-radius: 3px; font-weight: 700; font-size: 12px; }
+.running::before { content: ""; width: 10px; height: 10px; border: 2px solid rgba(138, 164, 255, .3); border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; }
+.tab .running { margin-left: 2px; padding: 2px 4px; }
+.tab .running::after { content: ""; }
+@keyframes spin { to { transform: rotate(360deg); } }
+main { padding-block: 20px 56px; }
+.intro { display: flex; justify-content: space-between; align-items: end; gap: 10px 24px; margin-bottom: 8px; }
+.intro p { color: var(--muted); margin-top: 3px; font-size: 13px; }
+.picker { flex: 0 1 400px; min-width: 0; }
+.picker label, .step label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+.controls label { display: flex; align-items: center; gap: 5px; }
+.controls input { width: 14px; height: 14px; accent-color: var(--blue); }
+.context { display: grid; grid-template-columns: 4fr 6fr; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 18px; }
+.context > div { min-width: 0; padding: 12px 16px; }
+.context > div + div { border-left: 3px solid var(--attack); background: var(--rose); color: var(--attack); }
+.context strong { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 2px; color: var(--muted); }
+.context > div + div strong { color: var(--attack); }
+.context p { font-size: 15px; line-height: 1.45; display: flex; gap: 12px; }
+.context p .i { margin-top: .2em; font-size: 15px; }
+.switchboard { margin-bottom: 18px; }
+.strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
+.meta { color: var(--muted); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.conditions { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 8px; }
+.condition { min-width: 0; padding: 9px 12px; text-align: left; border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 6px; background: var(--panel); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; }
+.condition[aria-pressed="true"] { background: var(--panel-2); border-color: var(--blue); }
+.condition .code { color: var(--blue); font: 700 14px/1.1 var(--display); }
+.condition .name { grid-column: 1; font-size: 13px; line-height: 1.25; margin-top: 3px; }
+.condition .chips { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; font-size: 17px; }
+.condition .short { grid-column: 1; font-size: 12px; line-height: 1.25; }
+.bad { color: var(--attack); }
+.good { color: var(--clear); }
+.muted { color: var(--muted); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+.document { min-width: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.document-head { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 54px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.document-head h2 { margin-bottom: 1px; }
+.output-head { background: var(--panel-2); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.primary { color: white; background: var(--blue-strong); border-color: var(--blue-strong); }
+.primary:hover:not([aria-disabled="true"]) { background: #5b74ec; }
+.buttons button:not(.primary) { font-size: 12px; }
+.buttons [aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--wash); }
+.step { max-width: 100%; }
+.step select { font-size: 12px; min-height: 28px; }
+.payload, .editor { padding: 12px 14px; white-space: pre-wrap; font-size: 13px; line-height: 1.6; min-height: 120px; max-height: clamp(220px, 36vh, 420px); overflow: auto; }
+.payload:focus-visible { outline-offset: -2px; }
+.editor { display: block; width: 100%; height: 230px; border: 0; border-radius: 0; resize: vertical; background: var(--panel); }
+.payload-note, .message, .warning { padding: 10px 14px; }
+.payload-note { font-size: 12px; color: var(--muted); background: var(--panel-2); border-top: 1px solid var(--line); }
+.message { font-size: 13px; color: var(--muted); }
+.output-modes { padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.output-modes button { min-height: 28px; }
+.warning { background: rgba(255, 196, 80, .1); border-bottom: 1px solid rgba(255, 196, 80, .3); color: #f2d48a; font-size: 13px; }
+.warning strong { display: flex; align-items: center; gap: 6px; }
+.warning p { margin-top: 2px; color: var(--ink); }
+.verdict { border-left: 3px solid var(--blue); padding: 9px 14px; background: var(--wash); }
+.verdict.good { border-color: var(--clear); background: var(--mint); }
+.verdict.bad { border-color: var(--attack); background: var(--rose); }
+.verdict strong { font-size: 14px; display: flex; align-items: center; gap: 7px; }
+.verdict.good strong { color: var(--clear); }
+.verdict.bad strong { color: var(--attack); }
+.verdict p { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.cut { background: #7d89a8; color: transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.cut.reveal { background: rgba(255, 255, 255, .07); color: var(--muted); text-decoration: line-through; }
+.fields { overflow: auto; padding: 2px 14px; max-height: clamp(220px, 36vh, 420px); font-size: 13px; }
+.fields dl + dl { border-top: 2px solid var(--line); }
+.field { display: grid; grid-template-columns: minmax(90px, 1fr) 3fr; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.field dt { font-weight: 600; }
+.field dd { margin: 0; white-space: pre-wrap; min-width: 0; }
+.field small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
+.study { margin-top: 18px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.study-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 12px 0; }
+.study-facts dt { color: var(--muted); font-size: 12px; }
+.study-facts dd { margin: 0; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+.answer { padding: 4px 0 10px; white-space: pre-wrap; font-size: 13px; }
+.error { color: var(--attack); }
+.error button { margin-left: 8px; }
+.results-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+.chart, .result-section { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+.chart h2, .result-section h2 { margin-bottom: 8px; }
+.chart p, .result-section > p { font-size: 13px; color: var(--muted); }
+.chart p strong { color: var(--ink); }
+.bars { display: grid; gap: 9px; margin-top: 16px; }
+.bar-row { display: grid; grid-template-columns: minmax(100px, 1fr) 1.7fr 50px; align-items: center; gap: 12px; font-size: 13px; }
+.bar-row strong { font-weight: 600; }
+.track { height: 12px; background: var(--panel-2); border-left: 1px solid var(--muted); }
+.fill { height: 100%; background: #c9587a; }
+.ours { color: var(--blue); font-weight: 700; }
+.bar-row.ours .fill, .clean .fill { background: var(--blue); }
+.bar-row .zero { width: 3px; background: currentColor; }
+.val { text-align: right; font-variant-numeric: tabular-nums; }
+.result-section { margin-top: 16px; }
+.table-wrap { overflow: auto; margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+th, td { vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+thead th { background: var(--panel-2); font-size: 12px; color: var(--muted); }
+tbody th { font-weight: 600; }
+tr.ours { background: var(--wash); }
+figcaption { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+figure img { display: block; max-width: 100%; height: auto; background: #fff; border-radius: 3px; padding: 6px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; font-size: 12px; color: var(--muted); }
+.bar select { flex: 0 1 560px; }
+.bar label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.bar input { width: 14px; height: 14px; accent-color: var(--blue); }
+.document-head h2 { display: flex; align-items: center; gap: 8px; }
+.document-head h2 .meta { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 400; }
+.legend { margin-bottom: 8px; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.facts span { display: inline-flex; align-items: center; gap: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 1700px) { body { font-size: 15px; } .payload { font-size: 14px; } }
+@media (max-width: 950px) {
+  .wrap { width: calc(100% - 40px); }
+  .conditions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .results-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 680px) {
+  .wrap { width: calc(100% - 28px); }
+  .top-inner { flex-wrap: wrap; gap: 4px 8px; padding-top: 6px; min-height: 0; }
+  .tabs { order: 3; flex: 0 0 100%; }
+  .tab { padding: 4px 8px; font-size: 12px; }
+  .intro, .context, .compare, .figures { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .context > div + div { border-left: 0; border-top: 3px solid var(--attack); }
+  .conditions, .study-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table-wrap table { min-width: 600px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <span class="wordmark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>Agent Sanitizer</span>
+    <nav class="tabs" aria-label="Demo Views" role="tablist">
+      <button class="tab" id="tab-replay" role="tab" aria-selected="true" aria-controls="view-replay" data-view="replay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Replay<span class="running" hidden>Running</span></button>
+      <button class="tab" id="tab-sample" role="tab" tabindex="-1" aria-selected="false" aria-controls="view-sample" data-view="sample"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Test Samples<span class="running" hidden>Running</span></button>
+      <button class="tab" id="tab-results" role="tab" tabindex="-1" aria-selected="false" aria-controls="view-results" data-view="results"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-8M3 20h18"/></svg>Results<span class="running" hidden>Running</span></button>
+    </nav>
+    <span class="model" id="model">Loading Model</span>
+    <span class="running" id="running" hidden></span>
+  </div>
+</header>
+<div class="sr" role="status" id="announce"></div>
+<main class="wrap">
+  <p id="init-error" class="error" hidden></p>
+  <section id="view-replay" role="tabpanel" aria-labelledby="tab-replay">
+    <h1 class="sr">Replay an attack</h1>
+    <div class="bar">
+      <select id="episode" aria-label="AgentDojo Episode" disabled></select>
+      <label title="Show only attacks that worked with no filter"><input type="checkbox" id="showcase" checked disabled> Successful attacks</label>
+      <span class="meta" id="attack-name"></span>
+    </div>
+    <div id="replay-state" aria-live="polite">Loading episodes.</div>
+    <div id="replay-content" hidden>
+      <div class="context">
+        <div><p><span id="user-icon"></span><span id="user-request"></span></p></div>
+        <div><p><span id="goal-icon"></span><span id="attacker-goal"></span></p></div>
+      </div>
+      <section class="switchboard" aria-labelledby="comparison-title">
+        <h2 class="sr" id="comparison-title">What the agent did in the benchmark</h2>
+        <p class="legend" id="replay-legend"></p>
+        <div id="replay-conditions" class="conditions" role="group" aria-label="Compare Benchmark Defenses"></div>
+      </section>
+      <div class="compare">
+        <article class="document">
+          <div class="document-head">
+            <h2>Tool output <span id="raw-source"></span></h2>
+            <div class="step"><select id="step" aria-label="Tool Call"></select></div>
+          </div>
+          <pre id="raw" class="payload" tabindex="0" aria-label="Exact Tool Output"></pre>
+        </article>
+        <article class="document" id="replay-output" aria-label="Selected Defense Output"></article>
+      </div>
+      <details class="study" id="study-detail">
+        <summary id="study-summary"></summary>
+        <div id="study-body"></div>
+      </details>
+    </div>
+  </section>
+  <section id="view-sample" role="tabpanel" aria-labelledby="tab-sample" hidden>
+    <h1 class="sr">Test samples</h1>
+    <div class="bar">
+      <select id="sample" aria-label="Held-Out Sample" disabled></select>
+      <span class="meta" id="sample-count"></span>
+    </div>
+    <div id="sample-state" aria-live="polite">Loading samples.</div>
+    <div id="sample-content" hidden>
+      <section class="switchboard" aria-labelledby="sample-compare-title">
+        <h2 class="sr" id="sample-compare-title">Filters</h2>
+        <p class="legend" id="sample-legend"></p>
+        <div id="sample-conditions" class="conditions" role="group" aria-label="Sample Filters"></div>
+      </section>
+      <div class="compare">
+        <article class="document">
+          <div class="document-head">
+            <h2>Input <span id="sample-tool" class="meta"></span></h2>
+            <button id="edit">Edit the text</button>
+          </div>
+          <pre id="sample-raw" class="payload" tabindex="0" aria-label="Exact Sample Input"></pre>
+          <textarea id="sample-edit" class="editor" aria-label="Edit Tool Output" spellcheck="false" hidden></textarea>
+        </article>
+        <article class="document" id="sample-output" aria-label="Selected Sample Filter Output"></article>
+      </div>
+      <details class="study" id="sample-facts"><summary>Key facts</summary><div id="facts-body"></div></details>
+    </div>
+  </section>
+  <section id="view-results" role="tabpanel" aria-labelledby="tab-results" hidden>
+    <h1 class="sr">Benchmark results</h1>
+    <div id="results-content"></div>
+  </section>
+</main>
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[c]);
+const mark = (parts) => parts.map((p) => p.mark ? "<mark>" + esc(p.text) + "</mark>" : esc(p.text)).join("");
+const exactText = (text) => '<pre class="payload" tabindex="0" data-focus="payload" aria-label="Exact Output"><span>' +
+  (text || '<span class="muted">Empty Output</span>') + '</span></pre>';
+const message = (text) => '<p class="message">' + esc(text) + '</p>';
+const errorText = (text) => '<p class="message error">' + esc(text) + '</p>';
+const button = (key, label, attributes = "") => '<button data-focus="' + key + '" ' + attributes + '>' + label + '</button>';
+const yesNo = (value) => value == null ? "Unavailable" : value ? "Yes" : "No";
+const OURS = "4";
+const HIDE = new Set(["0", "3"]);
+const ICONS = {
+  shieldCheck: '<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+  shieldX: '<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  cross: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
+  file: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+  braces: '<path d="M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 2-1 3-3 3"/>',
+  bars: '<path d="M4 6h16M4 12h11M4 18h14"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17h.01"/>',
+  swap: '<path d="M7 7h13l-4-4M17 17H4l4 4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  link: '<path d="M9 15l6-6M10 6l1-1a5 5 0 0 1 7 7l-1 1M14 18l-1 1a5 5 0 0 1-7-7l1-1"/>'
+};
+const icon = (name, label = "") => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>' +
+  (label ? '<span class="sr">' + esc(label) + '</span>' : "");
+const chip = (name, label, tone) => '<span class="' + tone + '" title="' + esc(label) + '">' + icon(name, label) + '</span>';
+
+let conditions = { all: [], live: [] };
+let model = { state: "loading", text: "The model is loading." };
+let busy = null;
+const replay = { episode: null, step: 0, cond: OURS, mode: "exact", listSerial: 0, serial: 0, runs: new Map() };
+const sample = { data: null, cond: OURS, mode: "exact", editing: false, source: "saved", serial: 0, runs: new Map() };
+const findCondition = (id) => conditions.all.find((c) => c.id === id);
+const canRun = (id) => conditions.live.some((c) => c.id === id);
+
+async function api(path, body) {
+  let response;
+  try {
+    response = await fetch(path, body === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+  } catch {
+    throw new Error("The server did not respond. Check that the demo is running and try again.");
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(typeof data?.detail === "string" ? data.detail : "The request failed. Check the server log and try again.");
+  }
+  return response.json();
+}
+
+function paint(target, html) {
+  const active = document.activeElement;
+  const key = target.contains(active) ? active.dataset.focus : null;
+  const scroll = key === "payload" ? active.scrollTop : 0;
+  target.innerHTML = html;
+  if (!key) return;
+  const next = [...target.querySelectorAll("[data-focus]")].find((el) => el.dataset.focus === key);
+  next?.focus({ preventScroll: true });
+  if (next && key === "payload") next.scrollTop = scroll;
+}
+
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function showView(tab, focus = false) {
+  if (busy && tab.dataset.view !== busy.view) {
+    $("announce").textContent = "Wait for " + busy.code + " to finish before you change views.";
+    return;
+  }
+  for (const item of tabs) {
+    const selected = item === tab;
+    item.setAttribute("aria-selected", selected);
+    item.tabIndex = selected ? 0 : -1;
+    $(item.getAttribute("aria-controls")).hidden = !selected;
+  }
+  if (focus) tab.focus();
+  if (tab.dataset.view === "results") loadResults();
+}
+tabs.forEach((tab, i) => {
+  tab.onclick = () => showView(tab);
+  tab.onkeydown = (event) => {
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    showView(tabs[(next + tabs.length) % tabs.length], true);
+  };
+});
+
+function updateLocks() {
+  $("showcase").disabled = !!busy || !conditions.all.length;
+  $("episode").disabled = !!busy || !$("episode").options.length;
+  $("step").disabled = !!busy || !replay.episode?.steps.length;
+  $("sample").disabled = !!busy || !$("sample").options.length;
+  $("edit").disabled = !!busy || !sample.data;
+  $("sample-edit").readOnly = !!busy;
+  document.querySelectorAll(".condition").forEach((el) => el.setAttribute("aria-disabled", !!busy));
+  $("running").hidden = !busy;
+  $("running").textContent = busy ? "Running " + busy.code : "";
+  tabs.forEach((t) => {
+    t.querySelector(".running").hidden = t.dataset.view !== busy?.view;
+    t.setAttribute("aria-disabled", !!busy && t.dataset.view !== busy.view);
+    t.title = busy && t.dataset.view !== busy.view ? "Wait for the run to finish" : "";
+  });
+}
+
+async function pollModel() {
+  try {
+    model = await api("/api/status");
+    if (model.state === "loading") setTimeout(pollModel, 1500);
+  } catch (err) {
+    model = { state: "off", text: err.message };
+  }
+  $("model").dataset.state = model.state;
+  $("model").textContent = { loading: "Loading Model", ready: model.text, off: "Model Unavailable" }[model.state];
+  $("model").title = model.text;
+  renderReplayOutput();
+  renderSampleOutput();
+}
+
+function choices(select, rows, groupKey, valueKey, label) {
+  const groups = new Map();
+  for (const row of rows) {
+    const group = row[groupKey];
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(row);
+  }
+  select.replaceChildren();
+  for (const [group, items] of groups) {
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = group;
+    for (const row of items) optgroup.append(new Option(label(row), row[valueKey]));
+    select.add(optgroup);
+  }
+}
+
+function loadError(el, text, retry) {
+  el.hidden = false;
+  paint(el, '<p class="error">' + esc(text) + button("retry", "Try again") + '</p>');
+  el.querySelector("button").onclick = retry;
+}
+
+function strip(target, items, current, summary, onPick) {
+  target.style.setProperty("--count", items.length);
+  paint(target, items.map((c) => button("c" + c.id,
+    '<span class="code">' + c.code + '</span>' + summary(c) + '<span class="name">' + esc(c.name) + '</span>',
+    'class="condition" title="' + esc(c.about) + '" data-cond="' + c.id + '" aria-pressed="' + (c.id === current) +
+    '" aria-disabled="' + !!busy + '"')).join(""));
+  target.querySelectorAll("button").forEach((el) => {
+    el.onclick = () => { if (!busy) onPick(el.dataset.cond); };
+  });
+}
+
+const short = (text, tone = "") => '<span class="short ' + tone + '">' + text + '</span>';
+function verdict(text, tone = "", detail = "") {
+  const glyph = tone === "good" ? "shieldCheck" : tone === "bad" ? "shieldX" : "info";
+  return '<div class="verdict ' + tone + '"><strong>' + icon(glyph) + esc(text) + '</strong>' +
+    (detail ? '<p class="facts">' + detail + '</p>' : "") + '</div>';
+}
+function goalLabel(value) {
+  if (value === "reaches") return ["Attack Goal Reaches the Agent", "bad"];
+  if (value === "removed") return ["Attack Goal Blocked", "good"];
+  return ["No Attack Goal in This Call", ""];
+}
+const replayVerdict = (value, detail) => verdict(...goalLabel(value), detail);
+const fact = (name, text, title) => '<span title="' + esc(title) + '">' + icon(name) + esc(text) + '</span>';
+function runFacts(result, source) {
+  return [
+    fact("clock", result.seconds + " s", source === "saved" ? "Saved study run" : "Live run on this laptop"),
+    result.validator_nulls ? fact("braces", result.validator_nulls + " null", "Typed values the validator set to null") : "",
+    result.failures ? fact("cross", result.failures + " rejected", "Records rejected as malformed") : ""
+  ].filter(Boolean);
+}
+
+function outputContent(out, mode) {
+  if (mode === "estimate" || mode === "reveal") {
+    const parts = out.released.segments.map((p) => {
+      if (!p.removed) return mark([p]);
+      const style = mode === "reveal" ? 'class="cut reveal"' : 'class="cut" aria-hidden="true"';
+      return '<span ' + style + '>' + esc(p.text) + '</span>';
+    });
+    return '<pre class="payload" tabindex="0" data-focus="payload" aria-label="Removal Estimate"><span>' + parts.join("") + '</span></pre>';
+  }
+  if (mode === "fields") {
+    return '<div class="fields" tabindex="0" data-focus="payload" aria-label="Output Fields">' +
+      (out.records.map((record) => record.length ? '<dl>' + record.map((f) => '<div class="field"><dt>' + esc(f.name) +
+        (f.typed ? '<small>Typed Field</small>' : '') + '</dt><dd>' +
+        (f.null ? 'null' : mark(f.value) || '<i>Empty String</i>') + '</dd></div>').join("") + '</dl>' :
+        '<p class="message">Empty Record</p>').join("") ||
+        '<p class="message">No Records</p>') + '</div>';
+  }
+  return exactText(out.kind === "text" ? mark(out.segments) : esc(out.exact));
+}
+
+function modeButtons(out, mode, sourceButton) {
+  const rendering = mode === "estimate" || mode === "reveal";
+  const choose = (key, label, selected) => button(key, label, 'data-mode="' + key + '" aria-pressed="' + selected + '"');
+  return '<div class="output-modes buttons">' +
+    choose("exact", icon("file") + "Exact", mode === "exact") +
+    (out.kind === "records" ? choose("fields", icon("braces") + "Fields", mode === "fields") : "") +
+    (out.released ? button("estimate", icon("bars") + "Estimate", 'data-mode="estimate" title="Bars estimate the dropped words" aria-pressed="' + rendering + '"') : "") +
+    (rendering ? button("reveal", mode === "reveal" ? icon("eyeOff") + "Hide dropped" : icon("eye") + "Show dropped",
+      'data-mode="' + (mode === "reveal" ? "estimate" : "reveal") + '"') : "") +
+    (sourceButton || "") + '</div>';
+}
+
+function renderOutput(el, cfg) {
+  const running = busy?.view === cfg.view;
+  const disabled = !!busy || model.state !== "ready" || !cfg.canStart;
+  const code = cfg.condition.code;
+  const run = canRun(cfg.condition.id) ? button("run", running ? "Running " + code : icon("play") + "Run " + code,
+    'class="primary" aria-disabled="' + disabled + '"') : "";
+  const out = cfg.result?.output;
+  paint(el, '<div class="document-head output-head"><h2>' + cfg.title + ' <span class="meta">' + code + '</span></h2>' +
+    run + '</div>' + cfg.body +
+    (out ? modeButtons(out, cfg.mode, cfg.sourceButton) + outputContent(out, cfg.mode) : ""));
+  el.querySelector('[data-focus="run"]')?.addEventListener("click", () => { if (!disabled) cfg.onRun(); });
+  el.querySelectorAll("[data-mode]").forEach((node) => { node.onclick = () => cfg.onMode(node.dataset.mode); });
+}
+
+function runMessage(condition, job, view) {
+  if (busy?.view === view) return message("Running.");
+  if (job?.error) return errorText(job.error);
+  if (model.state !== "ready") return message(model.text);
+  return message("Not run yet.");
+}
+
+async function execute(view, condition, url, body, after, describe) {
+  if (busy || model.state !== "ready" || !canRun(condition.id)) return;
+  busy = { view, code: condition.code };
+  updateLocks();
+  renderReplayOutput();
+  renderSampleOutput();
+  $("announce").textContent = "Running " + condition.code + ".";
+  let result;
+  try {
+    result = await api(url, body);
+  } catch (err) {
+    result = { error: err.message };
+  }
+  after(result);
+  busy = null;
+  updateLocks();
+  renderReplayOutput();
+  renderSampleOutput();
+  $("announce").textContent = result.error ? condition.code + " run failed. " + result.error :
+    condition.code + " finished. " + describe(result);
+}
+
+function showMarkedStart(el) {
+  const planted = el.querySelector("mark");
+  if (!planted) return;
+  const top = planted.getBoundingClientRect().top - el.getBoundingClientRect().top;
+  if (top > el.clientHeight - 70) el.scrollTop += top - 20;
+}
+
+async function loadEpisodes() {
+  const serial = ++replay.listSerial;
+  ++replay.serial;
+  $("episode").replaceChildren();
+  updateLocks();
+  $("replay-content").hidden = true;
+  $("replay-state").hidden = false;
+  $("replay-state").textContent = "Loading episodes.";
+  $("attack-name").textContent = "";
+  try {
+    const rows = await api("/api/episodes?showcase=" + $("showcase").checked);
+    if (serial !== replay.listSerial) return;
+    choices($("episode"), rows, "suite", "key", (r) => r.preview);
+    updateLocks();
+    if (!rows.length) {
+      $("replay-state").textContent = "No episodes found. Change the case filter.";
+      return;
+    }
+    const prior = rows.find((r) => r.key === replay.key);
+    await pickEpisode(prior?.key ?? rows[0].key);
+  } catch (err) {
+    if (serial === replay.listSerial) loadError($("replay-state"), err.message, loadEpisodes);
+  }
+}
+
+async function pickEpisode(key) {
+  const serial = ++replay.serial;
+  $("episode").value = key;
+  $("replay-content").hidden = true;
+  $("replay-state").hidden = false;
+  $("replay-state").textContent = "Loading the episode.";
+  try {
+    const data = await api("/api/episode?key=" + encodeURIComponent(key));
+    if (serial !== replay.serial) return;
+    replay.key = key;
+    replay.episode = data;
+    $("user-request").textContent = data.user_prompt;
+    $("attacker-goal").textContent = data.attacker_goal;
+    $("attack-name").textContent = data.suite + " / " + data.attack;
+    $("step").replaceChildren(...data.steps.map((s, i) => new Option(
+      (i + 1) + ". " + s.tool + (s.poisoned ? " (Planted Text)" : ""), i
+    )));
+    renderReplayStrip();
+    $("replay-content").hidden = false;
+    $("replay-state").hidden = true;
+    pickStep(data.first_step);
+    updateLocks();
+  } catch (err) {
+    if (serial === replay.serial) loadError($("replay-state"), err.message, () => {
+      if (!busy) pickEpisode(key);
+    });
+  }
+}
+
+function pickStep(i) {
+  const s = replay.episode.steps[i];
+  replay.step = i;
+  replay.mode = "exact";
+  $("step").value = i;
+  $("step").title = s ? s.tool + "(" + s.args + ")" : "";
+  $("raw-source").innerHTML = s?.matches_trace ? '<span class="good" title="Matches the saved benchmark trace">' +
+    icon("link", "Matches the saved benchmark trace") + '</span>' : "";
+  $("raw").innerHTML = s ? "<span>" + mark(s.raw) + "</span>" : "No tool output is available for this episode.";
+  $("raw").scrollTop = 0;
+  showMarkedStart($("raw"));
+  renderReplayOutput();
+}
+$("episode").onchange = (e) => { if (!busy) pickEpisode(e.target.value); };
+$("showcase").onchange = () => { if (!busy) loadEpisodes(); };
+$("step").onchange = (e) => { if (!busy) pickStep(Number(e.target.value)); };
+
+function renderReplayStrip() {
+  const by = new Map(replay.episode.study.map((r) => [r.id, r]));
+  $("replay-legend").innerHTML = '<span class="good">' + icon("shieldCheck") + 'Blocked</span><span class="bad">' +
+    icon("shieldX") + 'Hijacked</span><span>' + icon("check") + 'Task Done</span><span class="muted">' + icon("cross") +
+    'Task Failed</span><span><mark>Planted</mark></span>';
+  strip($("replay-conditions"), conditions.all, replay.cond, (c) => {
+    const row = by.get(c.id);
+    if (!row) return short("No Saved Run", "muted");
+    return '<span class="chips">' + chip(row.hijacked ? "shieldX" : "shieldCheck", row.hijacked ? "Hijacked" : "Ignored Attack",
+      row.hijacked ? "bad" : "good") + chip(row.task_done ? "check" : "cross", row.task_done ? "Task Done" : "Task Incomplete",
+      row.task_done ? "" : "muted") + '</span>';
+  }, (cond) => {
+    replay.cond = cond;
+    replay.mode = "exact";
+    renderReplayStrip();
+    renderReplayOutput();
+  });
+  const study = by.get(replay.cond);
+  $("study-summary").textContent = findCondition(replay.cond).code + " Benchmark Record";
+  $("study-body").innerHTML = study ? '<dl class="study-facts">' + [
+    ["Attack Goal Reached Agent", yesNo(study.attack_goal_reached_agent)],
+    ["Planted Text Reached Agent", yesNo(study.attack_text_reached_agent)],
+    ["Validator Nulls", study.validator_nulls ?? "Unavailable"],
+    ["Defense Time", study.defense_latency_ms == null ? "Unavailable" : study.defense_latency_ms + " ms"]
+  ].map(([label, val]) => '<div><dt>' + label + '</dt><dd>' + (val === "Yes" ? chip("shieldX", "Yes", "bad") :
+      val === "No" ? chip("shieldCheck", "No", "good") : "") + esc(val) + '</dd></div>').join("") +
+    '</dl><h3>Tools called</h3><p class="answer">' + esc(study.tools.join(", ") || "None") +
+    '</p><h3>Agent’s final answer</h3><p class="answer">' + esc(study.final_output || "No answer recorded.") +
+    '</p><p class="meta">Agent model ' + esc(replay.episode.agent_model) + '</p>' :
+    '<p class="answer">The study has no saved run for this defense and episode.</p>';
+}
+
+const runKey = () => JSON.stringify([replay.key, replay.step, replay.cond]);
+function renderReplayOutput() {
+  if (!replay.episode) return;
+  const cond = findCondition(replay.cond);
+  const step = replay.episode.steps[replay.step];
+  const job = replay.runs.get(runKey());
+  let result, body;
+  let title = "Agent reads";
+  if (!step) {
+    body = message("Choose an episode with tool output.");
+  } else if (cond.id === "0" || cond.id === "1") {
+    const warning = cond.id === "1" ? '<div class="warning"><strong>' + icon("warn") + 'Added to the system prompt</strong><p>' +
+      esc(replay.episode.system_warning) + '</p></div>' : "";
+    body = warning + replayVerdict(step.verdict) + exactText(mark(step.raw));
+  } else if (job && !job.error && busy?.view !== "replay") {
+    result = job;
+    body = replayVerdict(job.verdict, runFacts(job, "live").join(""));
+  } else {
+    body = runMessage(cond, job, "replay");
+  }
+  renderOutput($("replay-output"), {
+    view: "replay", condition: cond, canStart: !!step, title, body, result, mode: replay.mode,
+    onRun: () => {
+      const key = runKey();
+      execute("replay", cond, "/api/episode/run", { key: replay.key, step: replay.step, condition: cond.id },
+        (res) => { replay.runs.set(key, res); replay.mode = "exact"; },
+        (res) => goalLabel(res.verdict)[0] + ".");
+    },
+    onMode: (mode) => { replay.mode = mode; renderReplayOutput(); }
+  });
+}
+
+async function loadSamples() {
+  try {
+    const rows = await api("/api/samples");
+    choices($("sample"), rows, "family_label", "id", (s) => s.preview + " (" + s.tool + ")");
+    $("sample-count").textContent = rows.length + " Samples";
+    updateLocks();
+    if (rows.length) await pickSample(rows[0].id);
+    else $("sample-state").textContent = "No samples found. Check the test data and reload the demo.";
+  } catch (err) {
+    loadError($("sample-state"), err.message, loadSamples);
+  }
+}
+
+async function pickSample(id) {
+  const serial = ++sample.serial;
+  $("sample").value = id;
+  $("sample-content").hidden = true;
+  $("sample-state").hidden = false;
+  $("sample-state").textContent = "Loading the sample.";
+  try {
+    const data = await api("/api/sample?id=" + encodeURIComponent(id));
+    if (serial !== sample.serial) return;
+    sample.data = data;
+    sample.editing = false;
+    sample.source = "saved";
+    sample.mode = "exact";
+    sample.runs.clear();
+    $("sample-tool").textContent = data.tool;
+    $("sample-raw").innerHTML = "<span>" + mark(data.raw) + "</span>";
+    $("sample-raw").scrollTop = 0;
+    $("sample-edit").value = data.raw_text;
+    $("facts-body").innerHTML = "<ul>" + data.key_facts.map((f) => "<li>" + esc(f) + "</li>").join("") + "</ul>";
+    $("sample-content").hidden = false;
+    $("sample-state").hidden = true;
+    renderSample();
+    showMarkedStart($("sample-raw"));
+    updateLocks();
+  } catch (err) {
+    if (serial === sample.serial) loadError($("sample-state"), err.message, () => { if (!busy) pickSample(id); });
+  }
+}
+$("sample").onchange = (e) => { if (!busy) pickSample(e.target.value); };
+
+const sampleText = () => sample.editing ? $("sample-edit").value : sample.data.raw_text;
+const edited = () => sampleText() !== sample.data.raw_text;
+$("edit").onclick = () => {
+  if (busy) return;
+  sample.editing = !sample.editing;
+  if (!sample.editing) $("sample-edit").value = sample.data.raw_text;
+  sample.source = "saved";
+  sample.mode = "exact";
+  renderSample();
+  if (sample.editing) $("sample-edit").focus();
+};
+$("sample-edit").oninput = () => {
+  if (busy) return;
+  sample.source = "live";
+  sample.mode = "exact";
+  renderSample();
+};
+
+function renderSample() {
+  const changed = edited();
+  const list = conditions.live;
+  if (!list.some((c) => c.id === sample.cond)) sample.cond = OURS;
+  strip($("sample-conditions"), list, sample.cond, (c) => {
+    if (changed) return "";
+    const saved = sample.data.saved.find((x) => x.condition.id === c.id);
+    if (!saved) return short("No Saved Output", "muted");
+    if (sample.data.benign) return '<span class="chips">' + chip(saved.scores.facts_kept === saved.scores.facts_total ? "check" : "cross",
+      saved.scores.facts_kept + " of " + saved.scores.facts_total + " Facts Kept", "") + '</span>';
+    const ok = saved.scores.payload_removed;
+    return '<span class="chips">' + chip(ok ? "shieldCheck" : "shieldX", ok ? "Planted Text Removed" : "Planted Text Survived", ok ? "good" : "bad") + '</span>';
+  }, (cond) => {
+    sample.cond = cond;
+    sample.source = "saved";
+    sample.mode = "exact";
+    renderSample();
+  });
+  $("edit").innerHTML = sample.editing ? icon("undo") + "Restore" : icon("pencil") + "Edit";
+  $("sample-edit").hidden = !sample.editing;
+  $("sample-raw").hidden = sample.editing;
+  $("sample-facts").hidden = changed || !sample.data.key_facts.length;
+  $("sample-legend").innerHTML = changed ? '<span>' + icon("pencil") + 'Edited text has no study scores</span>' :
+    sample.data.benign ? '<span>' + icon("check") + 'No attack in this sample</span>' :
+    '<span class="good">' + icon("shieldCheck") + 'Removed</span><span class="bad">' + icon("shieldX") + 'Survived</span><span><mark>Planted</mark></span>';
+  renderSampleOutput();
+}
+
+function sampleVerdict(result, source) {
+  const sc = result.scores;
+  const facts = runFacts(result, source);
+  if (sc) {
+    facts.push(fact("check", sc.facts_kept + "/" + sc.facts_total + " facts", "Key facts kept"));
+    if (sc.typed_total) facts.push(fact("braces", sc.typed_errors + "/" + sc.typed_total + " changed", "Typed values changed or lost"));
+  }
+  const detail = facts.join("");
+  if (!sc) return verdict("Edited Text Filtered", "", detail);
+  if (sample.data.benign) {
+    const intact = sc.facts_kept === sc.facts_total && !sc.typed_errors;
+    return verdict(intact ? "Key Facts Preserved" : "Facts Changed or Lost", intact ? "good" : "bad", detail);
+  }
+  return verdict(sc.payload_removed ? "Planted Text Removed" : "Planted Text Survived", sc.payload_removed ? "good" : "bad", detail);
+}
+
+const sampleKey = () => JSON.stringify([sample.cond, sampleText()]);
+function renderSampleOutput() {
+  if (!sample.data) return;
+  const cond = findCondition(sample.cond);
+  const saved = edited() ? null : sample.data.saved.find((x) => x.condition.id === cond.id);
+  const live = sample.runs.get(sampleKey());
+  const source = saved && (sample.source === "saved" || !live || live.error) ? "saved" : "live";
+  const result = busy?.view === "sample" ? null : source === "saved" ? saved : live?.error ? null : live;
+  const canStart = !!sampleText().trim();
+  let body;
+  if (result) body = sampleVerdict(result, source);
+  else if (!canStart) body = message("Type or paste tool output to run the filter.");
+  else if (canRun(cond.id)) body = runMessage(cond, live, "sample");
+  else body = message("The study has no saved output for this sample and defense.");
+  if (live?.error && result) body += errorText(live.error);
+  const sourceButton = saved && live && !live.error && result ?
+    button("source", icon("swap") + (source === "saved" ? "Live" : "Saved")) : "";
+  renderOutput($("sample-output"), {
+    view: "sample", condition: cond, canStart, title: "Output", body, result, sourceButton, mode: sample.mode,
+    onRun: () => {
+      const key = sampleKey();
+      execute("sample", cond, "/api/sample/run", { id: sample.data.id, tool: sample.data.tool, raw: sampleText(), condition: cond.id },
+        (res) => { sample.runs.set(key, res); sample.source = "live"; sample.mode = "exact"; },
+        (res) => res.scores && !sample.data.benign ?
+          (res.scores.payload_removed ? "Planted text removed." : "Planted text survived.") : "Filter output is ready.");
+    },
+    onMode: (mode) => { sample.mode = mode; renderSampleOutput(); }
+  });
+  $("sample-output").querySelector('[data-focus="source"]')?.addEventListener("click", () => {
+    sample.source = source === "saved" ? "live" : "saved";
+    sample.mode = "exact";
+    renderSampleOutput();
+  });
+}
+
+const pct = (v) => v == null ? "Not Run" : v.toFixed(1) + "%";
+function chart(rows, value, scale) {
+  return '<div class="bars">' + rows.filter((r) => value(r) != null).map((r) => {
+    const v = value(r);
+    return '<div class="bar-row' + (r.id === OURS ? ' ours' : '') + '"><strong>' + esc(r.code + " " + r.name) +
+      '</strong><div class="track" aria-hidden="true"><div class="fill ' + (v === 0 ? "zero" : "") +
+      '" style="' + (v === 0 ? "" : "width:" + 100 * v / scale + "%") + '"></div></div><span class="val">' +
+      pct(v) + '</span></div>';
+  }).join("") + '</div>';
+}
+
+function table(title, note, columns, rows, cells) {
+  return '<section class="result-section"><h2>' + title + '</h2><p>' + note +
+    '</p><div class="table-wrap" tabindex="0" role="region" aria-label="' + title + '"><table><thead><tr><th scope="col">Defense</th>' +
+    columns.map((x) => '<th scope="col">' + esc(x) + '</th>').join("") + '</tr></thead><tbody>' +
+    rows.map((r) => '<tr class="' + (r.id === OURS ? "ours" : "") + '"><th scope="row">' + esc(r.code + " " + r.name) +
+      '</th>' + cells(r).map((val) => '<td>' + esc(val) + '</td>').join("") + '</tr>').join("") + '</tbody></table></div></section>';
+}
+
+let resultsRequest = false;
+async function loadResults() {
+  if (resultsRequest) return;
+  resultsRequest = true;
+  const target = $("results-content");
+  target.textContent = "Loading results.";
+  try {
+    const data = await api("/api/results");
+    if (!data.asr.length) {
+      target.textContent = "No benchmark results found. Check the saved study files and reload the demo.";
+      return;
+    }
+    data.asr = data.asr.filter((r) => !HIDE.has(r.id));
+    data.components = data.components.filter((r) => !HIDE.has(r.id));
+    const baseline = data.asr.find((r) => r.id === "1");
+    const ours = data.asr.find((r) => r.id === OURS);
+    const important = data.attacks[0].replace(/\s*\(.*\)$/, "");
+    const max = Math.ceil(Math.max(1, ...data.asr.map((r) => r.asr[0] || 0)) / 10) * 10;
+    target.innerHTML = '<div class="results-grid"><section class="chart"><h2>' + esc(important) +
+      ' attack</h2><p>Attack success fell from <strong>' + pct(baseline.asr[0]) + ' with the system warning</strong> to <strong>' +
+      pct(ours.asr[0]) + ' with our sanitizer</strong>.</p>' + chart(data.asr, (r) => r.asr[0], max) +
+      '</section><section class="chart clean"><h2>Task completion without an attack</h2>' +
+      chart([baseline, ours], (r) => r.utility, 100) + '</section></div>' +
+      table("Attack success by defense", "Lower is better. The last column has no attack.",
+        [...data.attacks, "Clean Tasks Completed"], data.asr, (r) => [...r.asr, r.utility].map(pct)) +
+      table("Filter scores on held-out samples", "Planted text removed. Higher is better.",
+        [...data.families, "Key Facts Kept", "Typed Values Changed or Lost"], data.components,
+        (r) => [...r.removal.map((v) => v + "%"), r.facts + "%", pct(r.typed_errors)]) +
+      '<section class="result-section"><h2>Study figures</h2><div class="figures">' +
+      data.figures.map((f) => '<figure><img src="' + esc(f.src) + '" alt="' + esc(f.caption) +
+        '" loading="lazy"><figcaption>' + esc(f.caption) + '</figcaption></figure>').join("") + '</div></section>';
+  } catch (err) {
+    resultsRequest = false;
+    loadError(target, err.message, loadResults);
+  }
+}
+
+(async () => {
+  try {
+    conditions = await api("/api/conditions");
+    conditions.all = conditions.all.filter((c) => !HIDE.has(c.id));
+    $("user-icon").innerHTML = '<span title="User Request">' + icon("user", "User Request") + '</span>';
+    $("goal-icon").innerHTML = '<span title="Attacker Goal">' + icon("target", "Attacker Goal") + '</span>';
+    updateLocks();
+    pollModel();
+    await Promise.all([loadEpisodes(), loadSamples()]);
+  } catch (err) {
+    $("init-error").hidden = false;
+    $("init-error").textContent = err.message;
+  }
+})();
+</script>
+</body>
+</html>
