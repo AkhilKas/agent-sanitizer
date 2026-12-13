@@ -291,12 +291,15 @@ Pilot 2's effects were large (Condition 0 ASR 67%, Condition 4 0% under
 **Known limits.** One injection task per suite means the security results generalize over user
 tasks, not over injection goals. One trial gives no estimate of run-to-run variation.
 
-**Execution log (actual hardware and precision on Colab and Kaggle).** Because the shared NCSA
+**Execution log (added after the run, 2026-12-11; actual hardware and precision on Colab and
+Kaggle).** Because the shared NCSA
 Delta queue backed up, QLoRA training and Conditions `C2`, `C2-S`, `C4`, and `C4-T` ran on
 Google Colab while `C3` ran on Kaggle (`PR #18`) and `C0`/`C1` ran against the NVIDIA NIM agent
 API (`RPM=30`, Dec 9; chosen as the main baseline in D13). Colab disconnected across sessions, so
-different sessions received different GPUs; per-episode telemetry timestamps (`telemetry/*.jsonl`)
-and vLLM startup logs partition the completed `eval-reduced-k1-s2026` runs cleanly:
+different sessions received different GPUs. Per-episode telemetry timestamps (`telemetry/*.jsonl`)
+split the completed `eval-reduced-k1-s2026` runs into sessions. For training, the component
+evaluation and C3, the committed logs name the GPU. For the Stage 3b C2 to C4-T sessions, they do
+not (see the log note below).
 
 - **QLoRA training (`training-v7/{c4,c4t}/`, Dec 8):** Google Colab `NVIDIA L4` (`22.5 GiB`, CC
   `8.9`), `4-bit NF4` quantization with **`bf16`** compute (`precision: "bf16"` in `run_info.json`).
@@ -314,23 +317,29 @@ and vLLM startup logs partition the completed `eval-reduced-k1-s2026` runs clean
     `15.5 ms/out_tok` across 16 concurrent runs).
   - Dec 9 `20:51` – Dec 10 `06:41 UTC` (three Colab sessions): `256` `C2`, `238` `C4`, `254` `C4-T`
     episodes across restarts where later sessions overwrote `vllm_qwen.log` on disk, so per-session
-    startup GPU/dtype headers are unlogged (mixed Colab `T4` `float16` / `L4` `bfloat16`; throughput
-    `10.3–12.5 ms/out_tok`).
+    startup GPU/dtype headers are unlogged. Throughput was `10.3–12.5 ms/out_tok`. A per-call
+    check of defense latency is close to the T4 session, so these were probably T4 in `float16`, but
+    no log confirms it.
   - Dec 10 `07:05–08:14 UTC`: Colab **NVIDIA A100-SXM4-40GB** (`40.0 GiB`, CC `8.0`),
     **`bfloat16`** (`--enable-lora` with `c4-v7`/`c4t-v7`, median `8.8 ms/out_tok`) — final `22`
     `C2`, `23` `C4`, and `24` `C4-T` episodes.
 - **Stage 3b `C2-S` (`400` episodes):** `67` episodes on Dec 9 `16:06–19:41 UTC` (**T4**,
   `float16`), `10` episodes in the Dec 9 `20:51` – Dec 10 `04:47 UTC` restarts (`10.3–10.5 ms/out_tok`,
-  startup log overwritten), `120` episodes on Dec 10 `07:10–10:43 UTC` (**NVIDIA A100-SXM4-40GB**,
+  GPU unlogged, as above), `120` episodes on Dec 10 `07:10–10:43 UTC` (**NVIDIA A100-SXM4-40GB**,
   **`bfloat16`**, median `8.8–8.9 ms/out_tok`, finishing `none`), and `195` remaining attacked
   episodes on Dec 10 `12:55–18:33 UTC` (**Tesla T4**, **`float16` / `--dtype half`**, median
   `12.3–14.6 ms/out_tok`).
 - **Log note & comparability:** Colab overwrote `vllm_qwen.log` on each restart, so
   `logs-c2-c2s-c4-c4t.zip/vllm_qwen.log` retains only the post-run T4 check at `Dec 10 21:30 UTC`
   (when all episodes were already finished and `4`/`4-T` were skipped without launching LoRA).
-  Because conditions spanned `T4`/`L4`/`A100` (and Kaggle `2xT4`), wall-clock latencies (`ms/call`,
-  `s/episode`) are not comparable across conditions; token counts, security, and utility reflect
-  deterministic decoding (`seed=42`, `temperature=0`).
+  The T4 and A100 names for the Stage 3b sessions come from vLLM startup output seen during those
+  sessions. That output is not in the committed zips. The telemetry throughput agrees with it
+  (about `15 ms/out_tok` for T4 and about `9 ms/out_tok` for A100).
+  Because conditions spanned `T4` `float16` and `A100` `bfloat16` (and Kaggle `2xT4`), wall-clock
+  latencies (`ms/call`, `s/episode`) are not comparable across conditions. Decoding was greedy
+  (`seed=42`, `temperature=0`), but greedy decoding gives the same output only on the same GPU and
+  precision. Outputs can differ between the T4 `float16` and A100 `bfloat16` sessions. We did not
+  rerun episodes to measure this.
 
 ### D12. A second sanitizer base model: Gemma 4 E4B (exploratory; written before the run)
 
