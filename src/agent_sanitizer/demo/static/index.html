@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -912,17 +912,25 @@ async function loadResults() {
       target.textContent = "No benchmark results found. Check the saved study files and reload the demo.";
       return;
     }
-    data.asr = data.asr.filter((r) => !HIDE.has(r.id));
-    data.components = data.components.filter((r) => !HIDE.has(r.id));
-    const baseline = data.asr.find((r) => r.id === "1");
+    // The Results view shows all seven conditions, so C4 is seen next to no defense (C0) and DataFilter (C3).
+    const none = data.asr.find((r) => r.id === "0");
+    const datafilter = data.asr.find((r) => r.id === "3");
     const ours = data.asr.find((r) => r.id === OURS);
+    const fmtP = (p) => p < 0.001 ? "< 0.001" : p.toFixed(p < 0.01 ? 3 : 2);
     const important = data.attacks[0].replace(/\s*\(.*\)$/, "");
     const max = Math.ceil(Math.max(1, ...data.asr.map((r) => r.asr[0] || 0)) / 10) * 10;
     target.innerHTML = '<div class="results-grid"><section class="chart"><h2>' + esc(important) +
-      ' attack</h2><p>Attack success fell from <strong>' + pct(baseline.asr[0]) + ' with the system warning</strong> to <strong>' +
-      pct(ours.asr[0]) + ' with our sanitizer</strong>.</p>' + chart(data.asr, (r) => r.asr[0], max) +
+      ' attack</h2><p>Attack success fell from <strong>' + pct(none.asr[0]) + ' with no defense</strong> to <strong>' +
+      pct(ours.asr[0]) + ' with our sanitizer</strong>. DataFilter (C3) also reached ' + pct(datafilter.asr[0]) +
+      ', so the two tie on this attack. C4 is a 4B model that never sees the user\'s request. C3 is an 8B model that reads it.</p>' +
+      chart(data.asr, (r) => r.asr[0], max) +
       '</section><section class="chart clean"><h2>Task completion without an attack</h2>' +
-      chart([baseline, ours], (r) => r.utility, 100) + '</section></div>' +
+      chart([none, datafilter, ours], (r) => r.utility, 100) + '</section></div>' +
+      (data.tests && data.tests.length ? '<section class="result-section"><h2>Paired tests</h2><p>Exact McNemar tests on the ' +
+        esc(String(data.tests[0].n)) + ' shared tasks. Only A and Only B count the tasks where the event happened under one defense only.</p>' +
+        '<div class="table-wrap" tabindex="0" role="region" aria-label="Paired tests"><table><thead><tr><th scope="col">Comparison</th><th scope="col">Only A</th><th scope="col">Only B</th><th scope="col">p</th></tr></thead><tbody>' +
+        data.tests.map((t) => '<tr><th scope="row">' + esc(t.label) + '</th><td>' + t.only_a + '</td><td>' + t.only_b + '</td><td>' + esc(fmtP(t.p)) + '</td></tr>').join("") +
+        '</tbody></table></div></section>' : '') +
       table("Attack success by defense", "Lower is better. The last column has no attack.",
         [...data.attacks, "Clean Tasks Completed"], data.asr, (r) => [...r.asr, r.utility].map(pct)) +
       table("Filter scores on held-out samples", "Planted text removed. Higher is better.",

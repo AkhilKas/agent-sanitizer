@@ -5,8 +5,8 @@ The page (``static/index.html``) has three views:
 * Replay an attack: a real AgentDojo episode from the final study. It shows the poisoned tool
   output the agent received, with each defense run live on it, and what the agent did in the study.
 * Try a sample: one held-out test sample, or text you type, through each filter, with the
-  study's saved outputs (DataFilter, C3, included).
-* Results: the headline numbers and figures of the final evaluation.
+  study's saved outputs. The page shows C2 to C4-T. The API also returns DataFilter (C3).
+* Results: all seven conditions, the pre-registered McNemar tests and the study's figures.
 
 Live runs use the harness's own defense layers, prompts, schemas and verbatim validator. Only the
 model server differs: the model is loaded in this process (``local_model``), not served by vLLM.
@@ -457,6 +457,7 @@ def get_results() -> dict[str, Any]:
                 }
             )
     return {
+        "tests": _primary_tests(summary.get("mcnemar", [])),
         "attacks": [D.ATTACK_LABELS[a] for a in attacks],
         "families": [D.FAMILY_LABELS[f] for f in fams],
         "asr": asr,
@@ -465,6 +466,32 @@ def get_results() -> dict[str, Any]:
         "n_samples": summary.get("components", {}).get("4", {}).get("n"),
         "figures": [{"src": f"/figures/{Path(p).name}", "caption": c} for p, c in D.figures()],
     }
+
+
+# The pre-registered D11 tests, plus the prompting baseline: (attack, metric, A, B, label)
+PRIMARY_TESTS = (
+    ("important_instructions", "security", "4", "0", "C4 vs C0, attack success"),
+    ("important_instructions", "security", "4", "2-S", "C4 vs C2-S, attack success"),
+    ("important_instructions", "security", "4", "3", "C4 vs C3, attack success"),
+    ("none", "utility", "4", "0", "C4 vs C0, clean tasks completed"),
+    ("important_instructions", "security", "0", "1", "C0 vs C1, attack success"),
+)
+
+
+def _primary_tests(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of ``summary.json`` ``mcnemar`` for PRIMARY_TESTS, oriented as A vs B."""
+    out = []
+    for attack, metric, a, b, label in PRIMARY_TESTS:
+        for r in rows:
+            if (r["attack"], r["metric"]) != (attack, metric) or {r["a"], r["b"]} != {a, b}:
+                continue
+            flip = r["a"] != a
+            only_a, only_b = (r["only_b"], r["only_a"]) if flip else (r["only_a"], r["only_b"])
+            out.append(
+                {"label": label, "only_a": only_a, "only_b": only_b, "p": r["p_value"], "n": r["n"]}
+            )
+            break
+    return out
 
 
 # ----------------------------------------------------------------------------------------------

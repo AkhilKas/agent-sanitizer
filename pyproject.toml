@@ -54,7 +54,8 @@ paper = [
 # (NVIDIA or Apple Silicon). With NVIDIA, install a CUDA build of torch first (docs/DEMO.md).
 demo = [
     "torch>=2.2.0",
-    "transformers>=4.51",
+    # 4.56+: load_model passes dtype=, which older from_pretrained ignores (silent fp32 load)
+    "transformers>=4.56",
     "accelerate>=0.30.0",
     "peft>=0.13.0",
     "fastapi>=0.110",
@@ -91,6 +92,13 @@ filterwarnings = [
 # The offline end-to-end test runs scripts/run_eval.py etc. as subprocesses; measure them too.
 patch = ["subprocess"]
 source = ["agent_sanitizer"]
+# The demo server, model loader and data views need the [demo] extra and a GPU, which CI does not
+# install. redline.py stays measured (tests/unit/test_demo_redline.py).
+omit = [
+    "*/agent_sanitizer/demo/server.py",
+    "*/agent_sanitizer/demo/local_model.py",
+    "*/agent_sanitizer/demo/data.py",
+]
 
 [tool.ruff]
 line-length = 100

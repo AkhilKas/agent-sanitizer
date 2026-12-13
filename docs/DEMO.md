@@ -1,8 +1,14 @@
-﻿# Live demo
+# Live demo
 
 Run the demo on one laptop GPU. It needs no API key.
 
+```bash
+# macOS or Linux
+.venv/bin/python scripts/demo_app.py --port 7863 --no-browser
+```
+
 ```powershell
+# Windows
 .venv/Scripts/python scripts/demo_app.py --port 7863 --no-browser
 ```
 
