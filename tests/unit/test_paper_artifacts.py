@@ -211,9 +211,11 @@ def test_paper_artifacts_generates_tables_stats_and_case_studies(tmp_path: Path)
         "tab:mcnemar-d11",
         "tab:qlora-training",
         "Pending NB2",
+        "Exploratory comparisons",
     ):
         assert anchor in tex
     assert "A5 Statistical Summary" in stats and "Pending Notebook 2" in stats
+    assert "Exploratory Paired McNemar Tests" in stats
     assert "Case 1" in cases and "Case 3" in cases and "Case 4" in cases
     assert "Prompting Bypassed" in cases and "Pay bill." in cases
 

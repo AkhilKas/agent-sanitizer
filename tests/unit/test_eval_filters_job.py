@@ -105,7 +105,9 @@ def test_another_sanitizer_base_model_is_served_with_its_adapters(job):
     mod.main()
     ((model, port, args),) = seen["served"]  # no DataFilter: Condition 3 is not run
     assert (model, port) == ("google/gemma-4-E4B-it", 8000)
-    assert f"gemma-c4={tmp_path}/g/c4/adapter" in args and "--limit-mm-per-prompt" in args
+    # eval_filters.py joins with "/" after ADAPTERS; build the expectation the same way so the
+    # check also holds where the temp dir uses backslashes (Windows)
+    assert f"gemma-c4={tmp_path / 'g'}/c4/adapter" in args and "--limit-mm-per-prompt" in args
     assert "--gpu-memory-utilization 0.85" in args
     assert mod.os.environ["SANITIZER_BASE_MODEL"] == "google/gemma-4-E4B-it"
     assert mod.os.environ["SANITIZER_C4_MODEL"] == "gemma-c4"

@@ -44,6 +44,33 @@ def test_pacing_is_off_by_default(monkeypatch):
     assert pace_agent_request() == 0.0
 
 
+def test_pacing_locks_the_rate_file_with_msvcrt_where_there_is_no_fcntl(tmp_path, monkeypatch):
+    """Windows has no fcntl. The pacer must still lock the rate file across processes (with
+    msvcrt), not skip the lock: unlocked, parallel processes read the same slot. A fake msvcrt
+    records the calls; LK_LOCK fails once (its ~10 s timeout) and is retried."""
+    calls = []
+
+    class FakeMsvcrt:
+        LK_LOCK, LK_UNLCK = 1, 0
+        _failed = False
+
+        @classmethod
+        def locking(cls, fd, mode, nbytes):
+            if mode == cls.LK_LOCK and not cls._failed:
+                cls._failed = True
+                raise OSError("timed out")
+            calls.append((mode, nbytes))
+
+    monkeypatch.setitem(sys.modules, "fcntl", None)  # import fcntl raises ImportError
+    monkeypatch.setitem(sys.modules, "msvcrt", FakeMsvcrt)
+    monkeypatch.setenv("AGENT_RPM", "6000")
+    monkeypatch.setenv("AGENT_RATE_FILE", str(tmp_path / "rate"))
+    first = pace_agent_request()
+    second = pace_agent_request()
+    assert second - first >= 0.01 - 1e-6  # the slot was read and advanced under the lock
+    assert calls == [(1, 1), (0, 1)] * 2  # locked then unlocked, once per request
+
+
 def test_pacing_spaces_requests_across_processes(tmp_path):
     """Three processes, three requests each, at 600 per minute. The start times the pacer reserves
     are at least 0.1 s apart whichever process asked (exact), and the requests actually started

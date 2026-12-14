@@ -19,18 +19,26 @@ group4-agent-sanitizer/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                       # GitHub Actions CI: Ruff lint/format + Pytest unit/integration matrix
-├── docs/FP3_README.md                   # pointer: FP3 moved into the package (tag fp3-submission)
+├── docs/
+│   ├── DECISIONS.md                     # Design decisions (D1–D13, H1–H17) & hardware execution log
+│   ├── FP3_README.md                    # pointer: FP3 moved into the package (tag fp3-submission)
+│   ├── FP4_PLAN.md                      # FP4 task breakdown and ownership
+│   ├── HARNESS.md                       # Evaluation harness architecture and CLI flags
+│   └── REPORT.md                        # Early project report notes
+├── hpc/                                 # NCSA Delta SLURM & cloud scripts (`smoke.sbatch`, `train_adapters.sbatch`, `eval_filters.sbatch`)
 ├── configs/
-│   ├── dataset.json                     # Recipe for the final dataset (scripts/build_dataset.py)
+│   ├── dataset.json                     # Recipe for the pilot dataset (`data/final`)
+│   ├── dataset-v7.json                  # Final `data/final-v7` dataset recipe (3,265 / 324 / 597)
 │   └── experiment.yaml                  # Frozen experiment parameters, model IDs, and attack families
 ├── scripts/
 │   ├── format_datasets.py               # public datasets -> standard JSONL (+ quarantine)
 │   ├── generate_samples.py              # teacher data via Claude Code / Codex
-│   ├── build_dataset.py                 # combine all sources into data/final/{train,val,test}
+│   ├── build_dataset.py                 # combine all sources into `data/final-v7/{train,val,test}`
 │   ├── finetune_qlora.py                # QLoRA training for Conditions 4 and 4-T
 │   ├── run_eval.py, run_eval_local.py   # harness: run the defended agent on AgentDojo, save records
-│   ├── component_eval.py                # harness: run the filters on the test samples
-│   └── score_eval.py, check_eval.py     # harness: score saved records, check the metrics
+│   ├── component_eval.py                # harness: run the filters on the test samples (`N = 597`)
+│   ├── score_eval.py, check_eval.py     # harness: score saved records, check metrics & trace integrity
+│   └── paper_artifacts.py               # generate LaTeX tables, McNemar stats, case studies, and 400-DPI figures
 ├── src/
 │   └── agent_sanitizer/
 │       ├── __init__.py
@@ -52,8 +60,10 @@ group4-agent-sanitizer/
 │       ├── harness/                     # the defended AgentDojo agent: defenses, filter clients, attacks
 │       ├── evaluation/                  # conditions, runner, run records, metrics, checks
 │       └── serving/                     # vLLM process helpers, 4-bit DataFilter server
-├── results/                             # harness results: pilot/, pilot_local/, screen/, c0-lightning/ ...
-├── kaggle/                              # Kaggle kernels: train the adapters, serve + evaluate the filters
+├── results/
+│   ├── eval-reduced-k1-s2026/           # Complete D11 evaluation (`C0`–`C4-T`, 2,598 episodes, figures, `paper/`, zipped traces)
+│   └── eval-reduced-k1-s2026-c0c1/      # Second D11 `C0`/`C1` baseline replication (D13)
+├── kaggle/                              # Kaggle kernels: train adapters, serve + evaluate filters (`C3` DataFilter)
 ├── tests/
 │   ├── unit/
 │   │   ├── test_schemas_and_validator.py, test_data_pipeline.py, test_dataset_builder.py, ...
@@ -81,10 +91,11 @@ pip install -e ".[dev,agentdojo]"
 cp .env.example .env
 ```
 
-To install full `AgentDojo` (`0.1.35`) and QLoRA training dependencies on a GPU node:
+To install `AgentDojo` (`0.1.35`), paper figure rendering (`matplotlib`), and QLoRA training dependencies:
 
 ```bash
-pip install -e ".[dev,agentdojo,train]"
+pip install -e ".[dev,agentdojo,paper]"          # CPU scoring, checks, tables, and 400-DPI figures
+pip install -e ".[dev,agentdojo,paper,train]"    # Add QLoRA fine-tuning dependencies on a GPU node
 ```
 
 ### 2. Running the CI Checks Locally Before Pushing
@@ -109,6 +120,36 @@ python scripts/run_eval.py --condition all --attack none --offline   # AgentDojo
 python scripts/check_eval.py                                         # evaluation checks
 python scripts/run_eval.py --condition all --attack none --pilot     # pilot (needs the agent API key and filter servers)
 ```
+
+### 4. Reproducing D11 Results, Tables, Statistics, Case Studies & Figures
+
+All scored outputs for Decision D11 (`2,598` AgentDojo episodes, `0` failed; `5 x 597` Stage 3a component evaluations) live in [`results/eval-reduced-k1-s2026/`](results/eval-reduced-k1-s2026/README.md). To unpack the archived traces, verify integrity, and regenerate every paper table (`paper/tables.tex`), McNemar summary (`paper/stats_a5.md`), trace case study (`paper/case_studies_a7.md`), and high-DPI figure (`figures/*.{png,pdf}`):
+
+```bash
+pip install -e ".[dev,agentdojo,paper]"
+cd results
+unzip -qo eval-reduced-k1-s2026/zips/traces-eval-reduced-k1-s2026.zip
+unzip -qo eval-reduced-k1-s2026/zips/traces-c3-kaggle.zip
+unzip -qo eval-reduced-k1-s2026/zips/traces-c2-c2s-c4-c4t.zip
+cd ..
+python scripts/score_eval.py results/eval-reduced-k1-s2026
+python scripts/check_eval.py --results results/eval-reduced-k1-s2026
+python scripts/paper_artifacts.py results/eval-reduced-k1-s2026 --dpi 400
+```
+
+(`scripts/paper_artifacts.py` can also read traces directly from `results/eval-reduced-k1-s2026/zips/traces*.zip` without unpacking `traces/`.)
+
+### 5. Downloading Trained `v7` LoRA Adapters & Re-Running on GPU
+
+The QLoRA `Qwen/Qwen3-4B-Instruct-2507` adapters (`c4` JSON and `c4t` free-text, trained on `data/final-v7`) exceed GitHub's 100 MB per-file limit (`126.06 MB` each) and are hosted in GitHub release [`v7-adapters`](https://github.com/AkhilKas/agent-sanitizer/releases/tag/v7-adapters):
+
+```bash
+gh release download v7-adapters
+unzip -qo c4-adapter-v7.zip -d active_adapters/Qwen3-4B-Instruct-2507-final-v7
+unzip -qo c4t-adapter-v7.zip -d active_adapters/Qwen3-4B-Instruct-2507-final-v7
+```
+
+For cluster training and evaluation on NCSA Delta (`gpuA40x4`), see [hpc/README.md](hpc/README.md) (`hpc/smoke.sbatch`, `hpc/train_adapters.sbatch`, `hpc/train_one.sbatch`, `hpc/eval_filters.sbatch`) and [hpc/COMMANDS.md](hpc/COMMANDS.md).
 
 ---
 

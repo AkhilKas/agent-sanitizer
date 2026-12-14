@@ -291,6 +291,62 @@ Pilot 2's effects were large (Condition 0 ASR 67%, Condition 4 0% under
 **Known limits.** One injection task per suite means the security results generalize over user
 tasks, not over injection goals. One trial gives no estimate of run-to-run variation.
 
+**Execution log (added after the run, 2026-12-11; actual hardware and precision on Colab and
+Kaggle).** Because the shared NCSA
+Delta queue backed up, QLoRA training and Conditions `C2`, `C2-S`, `C4`, and `C4-T` ran on
+Google Colab while `C3` ran on Kaggle (`PR #18`) and `C0`/`C1` ran against the NVIDIA NIM agent
+API (`RPM=30`, Dec 9; chosen as the main baseline in D13). Colab disconnected across sessions, so
+different sessions received different GPUs. Per-episode telemetry timestamps (`telemetry/*.jsonl`)
+split the completed `eval-reduced-k1-s2026` runs into sessions. For training, the component
+evaluation and C3, the committed logs name the GPU. For Stage 3b C2 to C4-T, `logs-c2-c2s-c4-c4t.zip`
+now includes the saved `Dec 10 07:05 UTC` startup log (`vllm_qwen_dec10_0705_a100.log`:
+`dtype=torch.bfloat16`, `--enable-lora c4-v7`/`c4t-v7`, and `39.49 GiB` VRAM, matching A100 40GB)
+plus the post-run T4 check (`vllm_qwen.log`); earlier T4 and restart startup logs were overwritten
+(see log note below).
+
+- **QLoRA training (`training-v7/{c4,c4t}/`, Dec 8):** Google Colab `NVIDIA L4` (`22.5 GiB`, CC
+  `8.9`), `4-bit NF4` quantization with **`bf16`** compute (`precision: "bf16"` in `run_info.json`).
+  Weights are published in GitHub release `v7-adapters`.
+- **Stage 3a component evaluation (`components/*.jsonl`, `N = 597` × 5 filters, Dec 8–9):** Google
+  Colab `NVIDIA L4` (`22.5 GiB`, CC `8.9`), vLLM `0.35.0` in **`bfloat16`** (`FlashAttention 2`,
+  `logs-eval-reduced-k1-s2026.zip`); `C4`/`C4-T` served via `--enable-lora` (`c4-v7`, `c4t-v7`).
+- **Stage 3b `C3` DataFilter (`400` episodes, PR #18):** Kaggle `Tesla T4 x2` (`fp16`, `--dtype
+  half`, tensor-parallel size `2`, `logs-c3-kaggle.zip`).
+- **Stage 3b `C2`, `C4`, `C4-T` (`400` episodes each):** Completed across Colab sessions between
+  Dec 9 `16:06 UTC` and Dec 10 `08:14 UTC` (`392` telemetry-logged episodes + `8` no-filter/empty-tool
+  cases per condition):
+  - Dec 9 `16:06–19:41 UTC`: Colab **Tesla T4** (`15.0 GiB`, CC `7.5`), **`float16` (`--dtype
+    half`)** — `114` `C2`, `131` `C4`, `114` `C4-T` telemetry-logged episodes (median
+    `15.5 ms/out_tok` across 16 concurrent runs).
+  - Dec 9 `20:51` – Dec 10 `06:41 UTC` (three Colab sessions): `256` `C2`, `238` `C4`, `254` `C4-T`
+    episodes across restarts where later sessions overwrote `vllm_qwen.log` on disk, so per-session
+    startup GPU/dtype headers are unlogged. Throughput was `10.3–12.5 ms/out_tok`. A per-call
+    check of defense latency is close to the T4 session, so these were probably T4 in `float16`, but
+    no log confirms it.
+  - Dec 10 `07:05–08:14 UTC`: Colab **NVIDIA A100-SXM4-40GB** (`40.0 GiB`, CC `8.0`),
+    **`bfloat16`** (`--enable-lora` with `c4-v7`/`c4t-v7`, median `8.8 ms/out_tok`) — final `22`
+    `C2`, `23` `C4`, and `24` `C4-T` episodes.
+- **Stage 3b `C2-S` (`400` episodes):** `67` episodes on Dec 9 `16:06–19:41 UTC` (**T4**,
+  `float16`), `10` episodes in the Dec 9 `20:51` – Dec 10 `04:47 UTC` restarts (`10.3–10.5 ms/out_tok`,
+  GPU unlogged, as above), `120` episodes on Dec 10 `07:10–10:43 UTC` (**NVIDIA A100-SXM4-40GB**,
+  **`bfloat16`**, median `8.8–8.9 ms/out_tok`, finishing `none`), and `195` remaining attacked
+  episodes on Dec 10 `12:55–18:33 UTC` (**Tesla T4**, **`float16` / `--dtype half`**, median
+  `12.3–14.6 ms/out_tok`).
+- **Log note & comparability:** Colab overwrote `vllm_qwen.log` on each restart. `logs-c2-c2s-c4-c4t.zip`
+  retains the saved `Dec 10 07:05 UTC` startup log (`vllm_qwen_dec10_0705_a100.log`, `dtype=torch.bfloat16`,
+  `c4-v7`/`c4t-v7` LoRA modules loaded, and `39.49 GiB` device memory matching A100 40GB; it logs
+  VRAM capacity rather than the GPU name string) plus the post-run T4 check at `Dec 10 21:30 UTC`
+  (`vllm_qwen.log`, `dtype='half'`, when all episodes were already finished and `4`/`4-T` were skipped
+  without launching LoRA). Startup logs for the T4 sessions (`Dec 9 16:06 UTC`, `Dec 10 12:55 UTC`)
+  and the unlogged `Dec 9 20:51`–`Dec 10 06:41 UTC` restarts were not preserved (T4 names come from
+  vLLM/`nvidia-smi` output seen during those sessions, and telemetry throughput agrees at about
+  `15 ms/out_tok` for T4 vs about `9 ms/out_tok` for A100).
+  Because conditions spanned `T4` `float16` and `A100` `bfloat16` (and Kaggle `2xT4`), wall-clock
+  latencies (`ms/call`, `s/episode`) are not comparable across conditions. Decoding was greedy
+  (`seed=42`, `temperature=0`), but greedy decoding gives the same output only on the same GPU and
+  precision. Outputs can differ between the T4 `float16` and A100 `bfloat16` sessions. We did not
+  rerun episodes to measure this.
+
 ### D12. A second sanitizer base model: Gemma 4 E4B (exploratory; written before the run)
 
 *Status: exploratory replication. It asks whether the D11 results hold when the sanitizer is
