@@ -32,6 +32,8 @@ logs/
 wandb/
 *.safetensors
 *.gguf
+# adapters downloaded from a GitHub release (gh release download v7-adapters)
+active_adapters/
 
 # Secrets & environment variables
 .env

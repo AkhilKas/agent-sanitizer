@@ -50,6 +50,17 @@ data = [
 paper = [
     "matplotlib>=3.8",
 ]
+# Live demo GUI (scripts/demo_app.py): the sanitizer and its adapters in-process on one GPU
+# (NVIDIA or Apple Silicon). With NVIDIA, install a CUDA build of torch first (docs/DEMO.md).
+demo = [
+    "torch>=2.2.0",
+    # 4.56+: load_model passes dtype=, which older from_pretrained ignores (silent fp32 load)
+    "transformers>=4.56",
+    "accelerate>=0.30.0",
+    "peft>=0.13.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
 # GPU node only: serves the sanitizer (base + LoRA adapters) and DataFilter for the harness.
 serve = [
     "vllm>=0.8.5; sys_platform == 'linux'",
@@ -60,6 +71,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "agent_sanitizer.evaluation" = ["data/*.jsonl"]
+"agent_sanitizer.demo" = ["static/*"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"
@@ -80,6 +92,13 @@ filterwarnings = [
 # The offline end-to-end test runs scripts/run_eval.py etc. as subprocesses; measure them too.
 patch = ["subprocess"]
 source = ["agent_sanitizer"]
+# The demo server, model loader and data views need the [demo] extra and a GPU, which CI does not
+# install. redline.py stays measured (tests/unit/test_demo_redline.py).
+omit = [
+    "*/agent_sanitizer/demo/server.py",
+    "*/agent_sanitizer/demo/local_model.py",
+    "*/agent_sanitizer/demo/data.py",
+]
 
 [tool.ruff]
 line-length = 100
