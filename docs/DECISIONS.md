@@ -298,8 +298,11 @@ Google Colab while `C3` ran on Kaggle (`PR #18`) and `C0`/`C1` ran against the N
 API (`RPM=30`, Dec 9; chosen as the main baseline in D13). Colab disconnected across sessions, so
 different sessions received different GPUs. Per-episode telemetry timestamps (`telemetry/*.jsonl`)
 split the completed `eval-reduced-k1-s2026` runs into sessions. For training, the component
-evaluation and C3, the committed logs name the GPU. For the Stage 3b C2 to C4-T sessions, they do
-not (see the log note below).
+evaluation and C3, the committed logs name the GPU. For Stage 3b C2 to C4-T, `logs-c2-c2s-c4-c4t.zip`
+now includes the saved `Dec 10 07:05 UTC` startup log (`vllm_qwen_dec10_0705_a100.log`:
+`dtype=torch.bfloat16`, `--enable-lora c4-v7`/`c4t-v7`, and `39.49 GiB` VRAM, matching A100 40GB)
+plus the post-run T4 check (`vllm_qwen.log`); earlier T4 and restart startup logs were overwritten
+(see log note below).
 
 - **QLoRA training (`training-v7/{c4,c4t}/`, Dec 8):** Google Colab `NVIDIA L4` (`22.5 GiB`, CC
   `8.9`), `4-bit NF4` quantization with **`bf16`** compute (`precision: "bf16"` in `run_info.json`).
@@ -329,12 +332,15 @@ not (see the log note below).
   **`bfloat16`**, median `8.8–8.9 ms/out_tok`, finishing `none`), and `195` remaining attacked
   episodes on Dec 10 `12:55–18:33 UTC` (**Tesla T4**, **`float16` / `--dtype half`**, median
   `12.3–14.6 ms/out_tok`).
-- **Log note & comparability:** Colab overwrote `vllm_qwen.log` on each restart, so
-  `logs-c2-c2s-c4-c4t.zip/vllm_qwen.log` retains only the post-run T4 check at `Dec 10 21:30 UTC`
-  (when all episodes were already finished and `4`/`4-T` were skipped without launching LoRA).
-  The T4 and A100 names for the Stage 3b sessions come from vLLM startup output seen during those
-  sessions. That output is not in the committed zips. The telemetry throughput agrees with it
-  (about `15 ms/out_tok` for T4 and about `9 ms/out_tok` for A100).
+- **Log note & comparability:** Colab overwrote `vllm_qwen.log` on each restart. `logs-c2-c2s-c4-c4t.zip`
+  retains the saved `Dec 10 07:05 UTC` startup log (`vllm_qwen_dec10_0705_a100.log`, `dtype=torch.bfloat16`,
+  `c4-v7`/`c4t-v7` LoRA modules loaded, and `39.49 GiB` device memory matching A100 40GB; it logs
+  VRAM capacity rather than the GPU name string) plus the post-run T4 check at `Dec 10 21:30 UTC`
+  (`vllm_qwen.log`, `dtype='half'`, when all episodes were already finished and `4`/`4-T` were skipped
+  without launching LoRA). Startup logs for the T4 sessions (`Dec 9 16:06 UTC`, `Dec 10 12:55 UTC`)
+  and the unlogged `Dec 9 20:51`–`Dec 10 06:41 UTC` restarts were not preserved (T4 names come from
+  vLLM/`nvidia-smi` output seen during those sessions, and telemetry throughput agrees at about
+  `15 ms/out_tok` for T4 vs about `9 ms/out_tok` for A100).
   Because conditions spanned `T4` `float16` and `A100` `bfloat16` (and Kaggle `2xT4`), wall-clock
   latencies (`ms/call`, `s/episode`) are not comparable across conditions. Decoding was greedy
   (`seed=42`, `temperature=0`), but greedy decoding gives the same output only on the same GPU and

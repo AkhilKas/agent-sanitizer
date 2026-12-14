@@ -19,7 +19,7 @@ Pre-registered reduced evaluation (Decision D11: `k=1` injection task per user t
     - `smoke-colab.zip` (46 Stage 1 Colab smoke-test files)
     - `traces-c3-kaggle.zip` (392 `C3` episode trace JSONs) and `logs-c3-kaggle.zip` (runner, vLLM and notebook logs)
     - `traces-c2-c2s-c4-c4t.zip` (1,572 `C2`/`C2-S`/`C4`/`C4-T` episode trace JSONs)
-    - `logs-c2-c2s-c4-c4t.zip` (27 runner & vLLM logs for `C2`/`C2-S`/`C4`/`C4-T`)
+    - `logs-c2-c2s-c4-c4t.zip` (28 runner & vLLM logs for `C2`/`C2-S`/`C4`/`C4-T`, including `vllm_qwen_dec10_0705_a100.log` from the Dec 10 07:05 UTC A100 `bfloat16` session)
 - **Not committed to Git:** `adapter_model.safetensors` (`126.06 MB` each, >100 MB GitHub limit, `.gitignore`d) and `tokenizer.json` (`10.89 MB` each) are hosted in GitHub release [`v7-adapters`](https://github.com/AkhilKas/agent-sanitizer/releases/tag/v7-adapters) (`c4-adapter-v7.zip`, `c4t-adapter-v7.zip`).
 
 ## Key Results Summary
