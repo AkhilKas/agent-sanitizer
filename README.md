@@ -164,3 +164,17 @@ For cluster training and evaluation on NCSA Delta (`gpuA40x4`), see [hpc/README.
 | **Condition 3** | `DataFilter` Baseline | `JoyYizhu/DataFilter` (8B) | **Yes** | Every string value filtered separately |
 | **Condition 4** | **Proposed Sanitizer** | `Qwen/Qwen3-4B-Instruct-2507` (QLoRA) | **No** | Per-record constrained JSON + verbatim-validated typed fields |
 | **Condition 4-T** | Fine-Tuned Free-Text Sanitizer (ablation) | `Qwen/Qwen3-4B-Instruct-2507` (QLoRA) | No | Per-record free text, same training inputs as Condition 4 |
+
+---
+
+## License
+
+The code is released under the [MIT License](LICENSE).
+
+The datasets under `data/` keep their original licenses, recorded per record in the `license`
+field and listed in `docs/datasets.txt`: MIT (BIPIA, LLMail-Inject, HackAPrompt, InjecAgent,
+QMSum), CC BY 4.0 (OpinRank, CEBaB, AMI, ICSI) and ODC-BY (C4). The CC BY and ODC-BY sources
+require attribution to their authors when reused. Benign email text also comes from the public
+Enron email corpus, which has no formal license; contact details are scrubbed from it
+(`agent_sanitizer.data.public_text.scrub_contacts`). AgentDojo traces under `results/` contain
+only AgentDojo's fictional environment data.
